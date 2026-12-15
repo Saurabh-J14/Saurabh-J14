@@ -23,7 +23,7 @@ OUT.mkdir(exist_ok=True)
 
 # ----------------------------------------------------------------- DATA ----
 NAME = "Saurabh Jaiswal"
-ROLES = ["Android Developer", "Java & Kotlin Engineer", "GIS & Utility Apps"]
+ROLES = ["Android Developer", "Java & Kotlin Developer", "GIS & Utility Apps"]
 TAGLINE = "Android apps for power utilities: maps, GIS, field data"
 AVATAR_URL = "https://avatars.githubusercontent.com/u/159525615?v=4&s=460"
 AVATAR_CACHE = ROOT / "scripts" / "avatar.jpg"
