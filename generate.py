@@ -176,6 +176,63 @@ def chamfer(x, y, w, h, c=14):
     return f"M{x+c},{y} H{x+w} V{y+h-c} L{x+w-c},{y+h} H{x} V{y+c} Z"
 
 
+NAME_FONT = ["segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf"]
+
+
+def name_binary(x0, y0, height=84, cw=4.6, ch=5.6, max_w=660):
+    """The name drawn out of 0/1 digits. Each column floats in a travelling wave,
+    and loose bits drift up off the letters like sparks."""
+    from PIL import Image, ImageDraw, ImageFont
+    font = None
+    for f in NAME_FONT:
+        try:
+            font = ImageFont.truetype(f, 220); break
+        except OSError:
+            continue
+    if font is None:
+        raise RuntimeError("no bold font found for the binary name")
+    l, t, r, b = font.getbbox(NAME)
+    im = Image.new("L", (r - l + 20, b - t + 20), 0)
+    ImageDraw.Draw(im).text((10 - l, 10 - t), NAME, font=font, fill=255)
+    im = im.crop(im.getbbox())
+    rows = round(height / ch)
+    cols = round(im.width / im.height * height / cw)
+    if cols * cw > max_w:                      # keep clear of the hologram
+        cols = int(max_w / cw)
+        rows = round(im.height / im.width * cols * cw / ch)
+    small = im.resize((cols, rows), Image.LANCZOS)
+
+    rnd = random.Random(21)
+    out = [f'<g class="m" font-size="7" font-weight="700" filter="url(#glow)">']
+    lit_cells = []
+    for x in range(cols):
+        spans = []
+        for y in range(rows):
+            v = small.getpixel((x, y)) / 255
+            if v < 0.3:
+                continue
+            lit_cells.append((x, y))
+            col = TXT if v > 0.8 else G
+            spans.append(f'<tspan x="{x0 + x*cw:.1f}" y="{y0 + (y+1)*ch:.1f}" fill="{col}" '
+                         f'fill-opacity="{0.45 + 0.55*v:.2f}">{rnd.choice("01")}</tspan>')
+        if spans:
+            out.append(f'<text class="fl" style="animation-delay:-{x*0.045:.2f}s">{"".join(spans)}</text>')
+    out.append("</g>")
+
+    # sparks: bits that lift off the top edge of letters and fade out
+    tops = {}
+    for x, y in lit_cells:
+        tops[x] = min(y, tops.get(x, y))
+    sparks = []
+    for x in rnd.sample(sorted(tops), min(26, len(tops))):
+        sx, sy = x0 + x * cw, y0 + tops[x] * ch
+        dur, delay = rnd.uniform(2.4, 4.5), -rnd.uniform(0, 4.5)
+        sparks.append(f'<text class="m sp" x="{sx:.1f}" y="{sy:.1f}" font-size="8" fill="{G}" '
+                      f'style="animation-duration:{dur:.1f}s;animation-delay:{delay:.1f}s">{rnd.choice("01")}</text>')
+    out.append(f'<g>{"".join(sparks)}</g>')
+    return "\n".join(out), rows * ch
+
+
 # -------------------------------------------------------------- HEADER ----
 def header():
     W, H = 1200, 500
@@ -195,6 +252,9 @@ def header():
 @keyframes gl{{0%,88%,100%{{transform:none}}89%{{transform:translateX(14px)}}91%{{transform:translateX(-9px)}}93%{{transform:translateX(5px)}}95%{{transform:none}}}}.gl{{animation:gl 7s steps(1) infinite}}
 @keyframes g1{{0%,86%,100%{{opacity:0;transform:none}}87%{{opacity:.9;transform:translate(-5px,-2px)}}90%{{opacity:.9;transform:translate(4px,1px)}}92%{{opacity:0}}}}
 .g1{{animation:g1 5s steps(1) infinite}}.g2{{animation:g1 5s steps(1) infinite;animation-delay:-.15s}}
+@keyframes fl{{0%,100%{{transform:translateY(0)}}50%{{transform:translateY(-7px)}}}}.fl{{animation:fl 2.8s ease-in-out infinite}}
+@keyframes sp{{0%{{opacity:0;transform:translateY(0)}}15%{{opacity:.9}}100%{{opacity:0;transform:translateY(-46px)}}}}.sp{{animation:sp 3s ease-out infinite}}
+@keyframes gn{{0%,90%,100%{{transform:none}}91%{{transform:translateX(5px)}}93%{{transform:translateX(-4px)}}95%{{transform:none}}}}.gname{{animation:gn 6s steps(1) infinite}}
 @keyframes dash{{to{{stroke-dashoffset:-400}}}}.dash{{animation:dash 6s linear infinite}}
 @keyframes pulse{{0%,100%{{opacity:1}}50%{{opacity:.25}}}}.pulse{{animation:pulse 1.4s ease-in-out infinite}}
 @keyframes ring{{0%{{transform:scale(1);opacity:.7}}100%{{transform:scale(1.35);opacity:0}}}}.ping{{transform-origin:{cx}px {cy}px;animation:ring 3s ease-out infinite}}
@@ -239,21 +299,17 @@ def header():
 <circle cx="{cx}" cy="{cy}" r="{R+48}" fill="none" stroke="{G}" stroke-opacity=".3" stroke-dasharray="2 8"/>
 <g class="m" font-size="12" fill="{G}">
 <text x="{cx-R-62}" y="{cy-R-18}" text-anchor="end">ID::SAURABH-J14</text>
-<text x="{cx-R-62}" y="{cy-R-2}" text-anchor="end" fill-opacity=".6">BINARY.FACE // v3</text>
 <path d="M{cx-R-58},{cy-R-22} H{cx-R-40} L{cx-R+30},{cy-R+44}" fill="none" stroke="{G}" stroke-opacity=".6"/>
 <text x="{cx+R+30}" y="{cy+R+6}" fill-opacity=".6">SCAN<tspan class="blink">_</tspan></text>
 </g>""")
 
     # ---- left text
+    name_svg, _ = name_binary(62, 118, height=78, max_w=610)
     b.append(f"""<g class="m" font-size="15">
 <rect x="64" y="88" width="10" height="10" fill="{G}" class="pulse"/>
 <text x="84" y="98" fill="{G}" letter-spacing="3">SYS.ONLINE <tspan fill="{MUTED}">// PROFILE.EXE // ANDROID_DEV</tspan></text>
 </g>
-<g class="s" font-size="72" font-weight="800" letter-spacing="-1">
-<text x="60" y="180" fill="{TXT}" filter="url(#glow)">{escape(NAME)}</text>
-<text class="g1" x="60" y="180" fill="{G}">{escape(NAME)}</text>
-<text class="g2" x="60" y="180" fill="#fff" fill-opacity=".6">{escape(NAME)}</text>
-</g>
+<g class="gname">{name_svg}</g>
 <text x="64" y="236" class="m" font-size="30" fill="{G}">&gt;</text>""")
 
     fs, cw = 30, 18.0
