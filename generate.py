@@ -10,6 +10,7 @@ Live numbers (contribution graph, languages) are built separately by
 scripts/profile_stats.py, which the GitHub Action runs every day.
 """
 import io
+import math
 import random
 import urllib.request
 from pathlib import Path
@@ -139,7 +140,7 @@ def face_svg(x0, y0, cols=72, rows=60, cw=5.4, ch=6.6):
             x = j
         return "".join(out)
 
-    out = [f'<g class="m" font-size="7.8" font-weight="700" fill="{G}">']
+    out = [f'<g id="fc" class="m" font-size="7.8" font-weight="700" fill="{G}">']
     for y, row in enumerate(grid):
         a = spans(row, False)
         if not a:
@@ -151,7 +152,12 @@ def face_svg(x0, y0, cols=72, rows=60, cw=5.4, ch=6.6):
                  f'<text class="fb" y="{ty:.0f}" style="animation-duration:{fd:.2f}s">{b}</text>')
         if y in glitch_rows:
             inner = f'<g class="gl" style="animation-delay:-{rnd.uniform(0, 7):.1f}s">{inner}</g>'
-        out.append(f'<g class="wv" style="animation-delay:{y*0.058:.2f}s">{inner}</g>')
+        side = -1 if rnd.random() < .5 else 1
+        dx, dy = side * rnd.uniform(260, 460), rnd.uniform(-40, 40)
+        ex, ey = -side * rnd.uniform(200, 420), rnd.uniform(-60, 60)
+        fly = (f'--dx:{dx:.0f}px;--dy:{dy:.0f}px;--ex:{ex:.0f}px;--ey:{ey:.0f}px;'
+               f'animation-delay:{y/rows*1.3 + rnd.uniform(0, .25):.2f}s')
+        out.append(f'<g class="wv" style="animation-delay:{y*0.058:.2f}s"><g class="frow" style="{fly}">{inner}</g></g>')
     out.append("</g>")
     return "\n".join(out)
 
@@ -177,11 +183,18 @@ def chamfer(x, y, w, h, c=14):
 
 
 NAME_FONT = ["segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf"]
+SPIDER = ["#ff2bd6", "#00e5ff", "#ffe600"]        # magenta, cyan, yellow: Spider-Verse print offsets
+NAME_PERIOD = 9.0                                # one assemble / hold / burst cycle (s)
+GLITCH_PERIOD = 3.4
 
 
-def name_binary(x0, y0, height=84, cw=4.6, ch=5.6, max_w=660):
-    """The name drawn out of 0/1 digits. Each column floats in a travelling wave,
-    and loose bits drift up off the letters like sparks."""
+def name_binary(x0, y0, src, height=78, cw=5.2, ch=6.2, max_w=610):
+    """The name built from 0/1 digits that fire out of `src` (the hologram), fly in and lock
+    into place, hold, then burst apart and rebuild. Returns (defs, body, (x, y, w, h)).
+
+    The digits live once in <defs> with no fill, so every <use> can recolour them:
+    a glowing main copy, magenta + cyan misregistered copies, and sliced bands that
+    jump sideways during glitch bursts."""
     from PIL import Image, ImageDraw, ImageFont
     font = None
     for f in NAME_FONT:
@@ -197,40 +210,83 @@ def name_binary(x0, y0, height=84, cw=4.6, ch=5.6, max_w=660):
     im = im.crop(im.getbbox())
     rows = round(height / ch)
     cols = round(im.width / im.height * height / cw)
-    if cols * cw > max_w:                      # keep clear of the hologram
+    if cols * cw > max_w:
         cols = int(max_w / cw)
         rows = round(im.height / im.width * cols * cw / ch)
     small = im.resize((cols, rows), Image.LANCZOS)
+    w, h = cols * cw, rows * ch
 
     rnd = random.Random(21)
-    out = [f'<g class="m" font-size="7" font-weight="700" filter="url(#glow)">']
-    lit_cells = []
-    for x in range(cols):
-        spans = []
-        for y in range(rows):
+    sx, sy = src
+    digits = []
+    for y in range(rows):
+        for x in range(cols):
             v = small.getpixel((x, y)) / 255
-            if v < 0.3:
+            if v < 0.32:
                 continue
-            lit_cells.append((x, y))
-            col = TXT if v > 0.8 else G
-            spans.append(f'<tspan x="{x0 + x*cw:.1f}" y="{y0 + (y+1)*ch:.1f}" fill="{col}" '
-                         f'fill-opacity="{0.45 + 0.55*v:.2f}">{rnd.choice("01")}</tspan>')
-        if spans:
-            out.append(f'<text class="fl" style="animation-delay:-{x*0.045:.2f}s">{"".join(spans)}</text>')
-    out.append("</g>")
+            px, py = x0 + x * cw, y0 + (y + 1) * ch
+            dx = sx - px + rnd.uniform(-70, 70)          # start inside the hologram
+            dy = sy - py + rnd.uniform(-90, 90)
+            ang = rnd.uniform(0, 6.283)                   # burst direction
+            dist = rnd.uniform(60, 260)
+            ex, ey = dist * math.cos(ang), dist * math.sin(ang) * .6
+            delay = (x / cols) * 1.1 + rnd.uniform(0, .35)  # builds left to right
+            digits.append(f'<text x="{px:.1f}" y="{py:.1f}" class="fly" fill-opacity="{.5 + .5*v:.2f}" '
+                          f'style="--dx:{dx:.0f}px;--dy:{dy:.0f}px;--ex:{ex:.0f}px;--ey:{ey:.0f}px;'
+                          f'animation-delay:{delay:.2f}s">{rnd.choice("01")}</text>')
+    defs = f'<g id="nd" class="m" font-size="8.2" font-weight="700">{"".join(digits)}</g>'
 
-    # sparks: bits that lift off the top edge of letters and fade out
-    tops = {}
-    for x, y in lit_cells:
-        tops[x] = min(y, tops.get(x, y))
-    sparks = []
-    for x in rnd.sample(sorted(tops), min(26, len(tops))):
-        sx, sy = x0 + x * cw, y0 + tops[x] * ch
-        dur, delay = rnd.uniform(2.4, 4.5), -rnd.uniform(0, 4.5)
-        sparks.append(f'<text class="m sp" x="{sx:.1f}" y="{sy:.1f}" font-size="8" fill="{G}" '
-                      f'style="animation-duration:{dur:.1f}s;animation-delay:{delay:.1f}s">{rnd.choice("01")}</text>')
-    out.append(f'<g>{"".join(sparks)}</g>')
-    return "\n".join(out), rows * ch
+    # slice bands (horizontal strips of the name) that jump during glitches
+    bands = []
+    for i, (a, bb) in enumerate(((.05, .3), (.42, .58), (.7, .95))):
+        bands.append(f'<clipPath id="nb{i}"><rect x="{x0-40}" y="{y0 + a*h:.0f}" width="{w+80}" height="{(bb-a)*h:.0f}"/></clipPath>')
+    defs += "".join(bands)
+
+    blocks = []
+    for i in range(9):
+        bx, by = x0 + rnd.uniform(0, w - 60), y0 + rnd.uniform(-10, h)
+        bw, bh = rnd.uniform(24, 110), rnd.uniform(4, 16)
+        blocks.append(f'<rect class="gb gb{i%3}" x="{bx:.0f}" y="{by:.0f}" width="{bw:.0f}" height="{bh:.0f}" '
+                      f'fill="{SPIDER[i%3]}" style="animation-delay:-{rnd.uniform(0, GLITCH_PERIOD):.2f}s"/>')
+
+    body = f"""<g class="gname">
+<use href="#nd" class="chm" fill="{SPIDER[0]}" opacity=".85"/>
+<use href="#nd" class="chc" fill="{SPIDER[1]}" opacity=".85"/>
+<use href="#nd" fill="#eafff0" filter="url(#glow)"/>
+<g clip-path="url(#nb0)"><use href="#nd" class="sl0" fill="{SPIDER[2]}"/></g>
+<g clip-path="url(#nb1)"><use href="#nd" class="sl1" fill="{SPIDER[0]}"/></g>
+<g clip-path="url(#nb2)"><use href="#nd" class="sl2" fill="{SPIDER[1]}"/></g>
+{"".join(blocks)}
+</g>"""
+    return defs, body, (x0, y0, w, h)
+
+
+def name_css(box):
+    x0, y0, w, h = box
+    P, Q = NAME_PERIOD, GLITCH_PERIOD
+    ox, oy = x0 + w / 2, y0 + h / 2
+    return f"""
+.fly{{animation:fly {P}s infinite backwards;transform-box:fill-box;transform-origin:center}}
+@keyframes fly{{
+0%{{transform:translate(var(--dx),var(--dy)) scale(.3);opacity:0;animation-timing-function:cubic-bezier(.12,.9,.22,1)}}
+3%{{opacity:1}}
+22%{{transform:none;opacity:1}}
+86%{{transform:none;opacity:1;animation-timing-function:cubic-bezier(.7,0,.9,.4)}}
+100%{{transform:translate(var(--ex),var(--ey)) scale(.3);opacity:0}}}}
+.chm,.chc{{mix-blend-mode:screen}}
+.chm{{animation:chm {Q}s steps(1) infinite}}.chc{{animation:chc {Q}s steps(1) infinite}}
+@keyframes chm{{0%,30%,38%,68%,74%,100%{{transform:translate(-2px,1px)}}31%{{transform:translate(-16px,3px)}}33%{{transform:translate(10px,-2px)}}35%{{transform:translate(-26px,0)}}69%{{transform:translate(14px,2px)}}71%{{transform:translate(-8px,-3px)}}}}
+@keyframes chc{{0%,30%,38%,68%,74%,100%{{transform:translate(2px,-1px)}}31%{{transform:translate(15px,-3px)}}33%{{transform:translate(-12px,2px)}}35%{{transform:translate(24px,1px)}}69%{{transform:translate(-14px,-2px)}}71%{{transform:translate(9px,3px)}}}}
+.sl0,.sl1,.sl2{{opacity:0;mix-blend-mode:screen}}
+.sl0{{animation:sl0 {Q}s steps(1) infinite}}.sl1{{animation:sl1 {Q}s steps(1) infinite}}.sl2{{animation:sl2 {Q}s steps(1) infinite}}
+@keyframes sl0{{0%,30%,37%,100%{{opacity:0;transform:none}}31%{{opacity:1;transform:translateX(34px)}}33%{{opacity:1;transform:translateX(-18px)}}35%{{opacity:1;transform:translateX(52px)}}}}
+@keyframes sl1{{0%,31%,38%,68%,73%,100%{{opacity:0;transform:none}}32%{{opacity:1;transform:translateX(-40px)}}34%{{opacity:1;transform:translateX(22px)}}69%{{opacity:1;transform:translateX(30px)}}71%{{opacity:1;transform:translateX(-26px)}}}}
+@keyframes sl2{{0%,30%,36%,69%,72%,100%{{opacity:0;transform:none}}31%{{opacity:1;transform:translateX(-28px)}}34%{{opacity:1;transform:translateX(44px)}}70%{{opacity:1;transform:translateX(-36px)}}}}
+.gname{{transform-origin:{ox:.0f}px {oy:.0f}px;animation:gname {Q}s steps(1) infinite}}
+@keyframes gname{{0%,30%,37%,68%,73%,100%{{transform:none}}31%{{transform:skewX(-14deg) translateX(8px)}}33%{{transform:scale(1.05,.92)}}35%{{transform:skewX(9deg) translateX(-6px)}}69%{{transform:translateX(-7px) scaleY(1.06)}}71%{{transform:skewX(-8deg)}}}}
+.gb{{opacity:0;mix-blend-mode:screen;animation:gb {Q}s steps(1) infinite}}
+@keyframes gb{{0%,30%,36%,68%,72%,100%{{opacity:0;transform:none}}31%{{opacity:.85;transform:translateX(18px)}}33%{{opacity:.6;transform:translateX(-30px)}}69%{{opacity:.8;transform:translateX(12px)}}}}
+"""
 
 
 # -------------------------------------------------------------- HEADER ----
@@ -252,9 +308,6 @@ def header():
 @keyframes gl{{0%,88%,100%{{transform:none}}89%{{transform:translateX(14px)}}91%{{transform:translateX(-9px)}}93%{{transform:translateX(5px)}}95%{{transform:none}}}}.gl{{animation:gl 7s steps(1) infinite}}
 @keyframes g1{{0%,86%,100%{{opacity:0;transform:none}}87%{{opacity:.9;transform:translate(-5px,-2px)}}90%{{opacity:.9;transform:translate(4px,1px)}}92%{{opacity:0}}}}
 .g1{{animation:g1 5s steps(1) infinite}}.g2{{animation:g1 5s steps(1) infinite;animation-delay:-.15s}}
-@keyframes fl{{0%,100%{{transform:translateY(0)}}50%{{transform:translateY(-7px)}}}}.fl{{animation:fl 2.8s ease-in-out infinite}}
-@keyframes sp{{0%{{opacity:0;transform:translateY(0)}}15%{{opacity:.9}}100%{{opacity:0;transform:translateY(-46px)}}}}.sp{{animation:sp 3s ease-out infinite}}
-@keyframes gn{{0%,90%,100%{{transform:none}}91%{{transform:translateX(5px)}}93%{{transform:translateX(-4px)}}95%{{transform:none}}}}.gname{{animation:gn 6s steps(1) infinite}}
 @keyframes dash{{to{{stroke-dashoffset:-400}}}}.dash{{animation:dash 6s linear infinite}}
 @keyframes pulse{{0%,100%{{opacity:1}}50%{{opacity:.25}}}}.pulse{{animation:pulse 1.4s ease-in-out infinite}}
 @keyframes ring{{0%{{transform:scale(1);opacity:.7}}100%{{transform:scale(1.35);opacity:0}}}}.ping{{transform-origin:{cx}px {cy}px;animation:ring 3s ease-out infinite}}
@@ -269,6 +322,17 @@ def header():
 <pattern id="hex" width="28" height="48.5" patternUnits="userSpaceOnUse" patternTransform="scale(.9)"><path d="M14 0 L28 8.1 V24.2 L14 32.3 L0 24.2 V8.1 Z M14 32.3 V48.5" fill="none" stroke="{G}" stroke-opacity=".09"/></pattern>
 <pattern id="lines" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="1" fill="#000" opacity=".45"/></pattern>
 <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="chroma" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+<feFlood flood-color="#ff2bd6" flood-opacity=".8"/><feComposite in2="SourceAlpha" operator="in" result="m"/>
+<feOffset in="m" dx="-2" result="mo"><animate attributeName="dx" dur="{GLITCH_PERIOD}s" repeatCount="indefinite" calcMode="discrete" values="-2;-14;9;-24;-2;13;-7;-2" keyTimes="0;.31;.33;.35;.37;.69;.71;.73"/></feOffset>
+<feFlood flood-color="#00e5ff" flood-opacity=".8"/><feComposite in2="SourceAlpha" operator="in" result="c"/>
+<feOffset in="c" dx="2" result="co"><animate attributeName="dx" dur="{GLITCH_PERIOD}s" repeatCount="indefinite" calcMode="discrete" values="2;15;-11;22;2;-13;8;2" keyTimes="0;.31;.33;.35;.37;.69;.71;.73"/></feOffset>
+<feBlend in="mo" in2="co" mode="screen" result="mc"/>
+<feMerge><feMergeNode in="mc"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="tintY"><feFlood flood-color="#ffe600"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+<filter id="tintM"><feFlood flood-color="#ff2bd6"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+<clipPath id="fb0"><rect x="{cx-R}" y="{cy-60}" width="{2*R}" height="34"/></clipPath>
+<clipPath id="fb1"><rect x="{cx-R}" y="{cy+40}" width="{2*R}" height="22"/></clipPath>
 <clipPath id="card"><path d="{chamfer(0, 0, W, H, 26)}"/></clipPath>
 <clipPath id="holo"><circle cx="{cx}" cy="{cy}" r="{R}"/></clipPath>
 </defs>
@@ -287,7 +351,10 @@ def header():
     b.append(f"""<circle cx="{cx}" cy="{cy}" r="{R+40}" fill="url(#halo)"/>
 <circle class="ping" cx="{cx}" cy="{cy}" r="{R}" fill="none" stroke="{G}" stroke-width="1.5"/>
 <circle cx="{cx}" cy="{cy}" r="{R}" fill="#020604"/>
-<g clip-path="url(#holo)">{face_svg(fx, fy)}
+<g clip-path="url(#holo)">
+<g class="fjolt"><use href="#fc" filter="url(#chroma)"/></g>
+<g clip-path="url(#fb0)"><use href="#fc" class="sl0" filter="url(#tintY)"/></g>
+<g clip-path="url(#fb1)"><use href="#fc" class="sl2" filter="url(#tintM)"/></g>
 <rect class="scan" x="{cx-R}" y="{cy-30}" width="{2*R}" height="60" fill="url(#scanG)"/>
 <circle cx="{cx}" cy="{cy}" r="{R}" fill="url(#vig)"/></g>
 <circle cx="{cx}" cy="{cy}" r="{R}" fill="none" stroke="{G}" stroke-width="2" filter="url(#glow)"/>
@@ -304,12 +371,12 @@ def header():
 </g>""")
 
     # ---- left text
-    name_svg, _ = name_binary(62, 118, height=78, max_w=610)
+    name_defs, name_svg, name_box = name_binary(62, 118, (cx, cy))
     b.append(f"""<g class="m" font-size="15">
 <rect x="64" y="88" width="10" height="10" fill="{G}" class="pulse"/>
 <text x="84" y="98" fill="{G}" letter-spacing="3">SYS.ONLINE <tspan fill="{MUTED}">// PROFILE.EXE // ANDROID_DEV</tspan></text>
 </g>
-<g class="gname">{name_svg}</g>
+{name_svg}
 <text x="64" y="236" class="m" font-size="30" fill="{G}">&gt;</text>""")
 
     fs, cw = 30, 18.0
@@ -350,7 +417,14 @@ def header():
 <circle cx="70" cy="436" r="4" fill="{G}" class="pulse"/>
 <text x="84" y="441" fill="{MUTED}">uplink stable · github.com/Saurabh-J14</text>
 </g>""")
-    write("header.svg", svg(W, H, "\n".join(b), css))
+    b.insert(1, f"<defs>{name_defs}{face_svg(fx, fy)}</defs>")
+    css += f"""
+.frow{{animation:rowfly {NAME_PERIOD}s infinite backwards}}
+@keyframes rowfly{{0%{{transform:translate(var(--dx),var(--dy));opacity:0;animation-timing-function:cubic-bezier(.12,.9,.22,1)}}4%{{opacity:1}}22%{{transform:none;opacity:1}}86%{{transform:none;opacity:1;animation-timing-function:cubic-bezier(.7,0,.9,.4)}}100%{{transform:translate(var(--ex),var(--ey));opacity:0}}}}
+.fjolt{{transform-origin:{cx}px {cy}px;animation:fjolt {GLITCH_PERIOD}s steps(1) infinite}}
+@keyframes fjolt{{0%,30%,37%,68%,73%,100%{{transform:none}}31%{{transform:skewX(-10deg) translateX(10px)}}33%{{transform:scale(1.04,.94)}}35%{{transform:skewX(7deg) translateX(-8px)}}69%{{transform:translateX(9px) scaleY(1.05)}}71%{{transform:skewX(-6deg)}}}}
+"""
+    write("header.svg", svg(W, H, "\n".join(b), css + name_css(name_box)))
 
 
 # ------------------------------------------------------- SECTION TITLES ----
