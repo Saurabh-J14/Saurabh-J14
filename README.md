@@ -1,14 +1,7 @@
 <img src="assets/header.svg" width="100%" alt="Saurabh Jaiswal, Android developer, shown as a binary matrix portrait"/>
 
 ```kotlin
-object Saurabh {
-    val role     = "Android Developer"
-    val code     = listOf("Kotlin", "Java")
-    val buildsFor = "power utilities: network maps, GIS, field surveys, consumer data"
-    val shipped  = "KSEB UtilityNet, PhiTech, power network & contingency apps"
-    val sideQuest = "VeilStrike, a stealth shooter in Unity"
-    val status   = "Open to Android roles and freelance work"
-}
+
 ```
 
 <img src="assets/h-projects.svg" width="100%" alt="Featured projects"/>
