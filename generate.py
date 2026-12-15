@@ -12,6 +12,7 @@ scripts/profile_stats.py, which the GitHub Action runs every day.
 import io
 import math
 import random
+import re
 import urllib.request
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -108,58 +109,66 @@ def face_grid(cols, rows):
     return grid
 
 
-def face_svg(x0, y0, cols=72, rows=60, cw=5.4, ch=6.6):
-    """Animated binary portrait.
+def face_raster(x0, y0, cols=72, rows=60, cw=5.4, ch=6.6, scale=1.6, band_rows=2):
+    """Animated binary portrait, rendered fast.
 
-    Every row is drawn twice with different random bits; the two copies swap on a
-    per-row timer (steps), so the 0s and 1s visibly flip. Each row also rides a
-    brightness wave that runs top to bottom, and a few rows glitch sideways.
-    """
+    The digits are drawn once into two transparent PNGs (A and B, with different
+    random bits) instead of thousands of live <text> glyphs, which browsers had to
+    repaint every frame. The face is then cut into horizontal bands; each band
+    swaps A/B on its own timer (bits flip), rides a brightness wave, and slides in
+    from the side when the face rebuilds. Glitch copies are tinted <use>s of A.
+    Returns (defs, body)."""
+    import base64
+    from PIL import Image, ImageDraw, ImageFont
     op = {1: .35, 2: .62, 3: .82, 4: .95, 5: 1}
-    try:
-        grid = face_grid(cols, rows)
-    except Exception as e:  # no Pillow / offline: keep a placeholder so the build still works
-        print("face skipped:", e)
-        return ""
+    grid = face_grid(cols, rows)
+    W, H = cols * cw, rows * ch + 2
+    font = ImageFont.truetype("consolab.ttf", 7.8 * scale)
     rnd = random.Random(99)
-    glitch_rows = set(rnd.sample(range(rows), 9))
 
-    def spans(row, flip):
-        out, x = [], 0
-        while x < cols:
-            lvl = row[x][1]
-            j = x
-            while j < cols and row[j][1] == lvl:
-                j += 1
-            if lvl:
-                bits = "".join(("1" if c == "0" else "0") if flip and rnd.random() < .6 else c
-                               for c, _ in row[x:j])
-                fill = f' fill="{TXT}"' if lvl == 5 else ""
-                out.append(f'<tspan x="{x0 + x*cw:.0f}" fill-opacity="{op[lvl]}"{fill} '
-                           f'textLength="{(j-x)*cw-1.6:.1f}" lengthAdjust="spacing">{bits}</tspan>')
-            x = j
-        return "".join(out)
+    def hexrgb(c):
+        return tuple(int(c[i:i+2], 16) for i in (1, 3, 5))
 
-    out = [f'<g id="fc" class="m" font-size="7.8" font-weight="700" fill="{G}">']
-    for y, row in enumerate(grid):
-        a = spans(row, False)
-        if not a:
-            continue
-        b = spans(row, True)
-        ty = y0 + (y + 1) * ch
-        fd = rnd.uniform(.6, 2.6)             # how often this row flips
-        inner = (f'<text class="fa" y="{ty:.0f}" style="animation-duration:{fd:.2f}s">{a}</text>'
-                 f'<text class="fb" y="{ty:.0f}" style="animation-duration:{fd:.2f}s">{b}</text>')
-        if y in glitch_rows:
+    def render(flip):
+        im = Image.new("RGBA", (round(W * scale), round(H * scale)), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        for y, row in enumerate(grid):
+            for x, (c, lvl) in enumerate(row):
+                if not lvl:
+                    continue
+                if flip and rnd.random() < .6:
+                    c = "1" if c == "0" else "0"
+                rgb = hexrgb(TXT if lvl == 5 else G)
+                d.text((x * cw * scale, (y + 1) * ch * scale), c, font=font,
+                       fill=rgb + (round(255 * op[lvl]),), anchor="ls")
+        im = im.quantize(colors=48, method=Image.Quantize.FASTOCTREE)
+        buf = io.BytesIO()
+        im.save(buf, "PNG", optimize=True)
+        return base64.b64encode(buf.getvalue()).decode()
+
+    a, b = render(False), render(True)
+    print(f"face images: {len(a)//1024} KB + {len(b)//1024} KB")
+    defs = [f'<image id="fA" x="{x0}" y="{y0}" width="{W:.1f}" height="{H:.1f}" href="data:image/png;base64,{a}"/>',
+            f'<image id="fB" x="{x0}" y="{y0}" width="{W:.1f}" height="{H:.1f}" href="data:image/png;base64,{b}"/>']
+
+    bands = []
+    nb = (rows + band_rows - 1) // band_rows
+    glitch = set(rnd.sample(range(nb), 5))
+    for k in range(nb):
+        by, bh = y0 + k * band_rows * ch, band_rows * ch
+        defs.append(f'<clipPath id="fr{k}"><rect x="{x0-20}" y="{by + 1:.1f}" width="{W+40:.0f}" height="{bh:.1f}"/></clipPath>')
+        fd = rnd.uniform(.6, 2.6)
+        inner = (f'<use href="#fA" class="fa" style="animation-duration:{fd:.2f}s"/>'
+                 f'<use href="#fB" class="fb" style="animation-duration:{fd:.2f}s"/>')
+        if k in glitch:
             inner = f'<g class="gl" style="animation-delay:-{rnd.uniform(0, 7):.1f}s">{inner}</g>'
         side = -1 if rnd.random() < .5 else 1
-        dx, dy = side * rnd.uniform(260, 460), rnd.uniform(-40, 40)
-        ex, ey = -side * rnd.uniform(200, 420), rnd.uniform(-60, 60)
-        fly = (f'--dx:{dx:.0f}px;--dy:{dy:.0f}px;--ex:{ex:.0f}px;--ey:{ey:.0f}px;'
-               f'animation-delay:{y/rows*1.3 + rnd.uniform(0, .25):.2f}s')
-        out.append(f'<g class="wv" style="animation-delay:{y*0.058:.2f}s"><g class="frow" style="{fly}">{inner}</g></g>')
-    out.append("</g>")
-    return "\n".join(out)
+        fly = (f'--dx:{side * rnd.uniform(260, 460):.0f}px;--dy:0px;'
+               f'--ex:{-side * rnd.uniform(200, 420):.0f}px;--ey:0px;'
+               f'animation-delay:{k/nb*1.3 + rnd.uniform(0, .25):.2f}s')
+        bands.append(f'<g clip-path="url(#fr{k})"><g class="wv" style="animation-delay:{k*band_rows*0.058:.2f}s">'
+                     f'<g class="frow" style="{fly}">{inner}</g></g></g>')
+    return "".join(defs), "\n".join(bands)
 
 
 def rain(x0, y0, w, h, n=16, seed=3):
@@ -185,10 +194,23 @@ def chamfer(x, y, w, h, c=14):
 NAME_FONT = ["segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf"]
 SPIDER = ["#ff2bd6", "#00e5ff", "#ffe600"]        # magenta, cyan, yellow: Spider-Verse print offsets
 NAME_PERIOD = 9.0                                # one assemble / hold / burst cycle (s)
-GLITCH_PERIOD = 3.4
+GLITCH_PERIOD = NAME_PERIOD                      # glitches happen while the name/face are fully built
+BURSTS = [(41, 46), (57, 60), (73, 78)]           # % of the cycle; build ends ~38%, burst-out starts 86%
 
 
-def name_binary(x0, y0, src, height=78, cw=5.2, ch=6.2, max_w=610):
+def burst_kf(name, base, steps):
+    """steps(1) keyframes: `base` outside bursts, cycling through `steps` inside each burst."""
+    frames, k = [f"0%,100%{{{base}}}"], 0
+    for a, b in BURSTS:
+        n = max(2, (b - a))
+        for j in range(n):
+            frames.append(f"{a + j*(b-a)/n:.2f}%{{{steps[k % len(steps)]}}}")
+            k += 1
+        frames.append(f"{b}%{{{base}}}")
+    return f"@keyframes {name}{{{''.join(frames)}}}"
+
+
+def name_binary(x0, y0, src, height=80, cw=5.2, ch=6.2, max_w=610):
     """The name built from 0/1 digits that fire out of `src` (the hologram), fly in and lock
     into place, hold, then burst apart and rebuild. Returns (defs, body, (x, y, w, h)).
 
@@ -222,7 +244,7 @@ def name_binary(x0, y0, src, height=78, cw=5.2, ch=6.2, max_w=610):
     for y in range(rows):
         for x in range(cols):
             v = small.getpixel((x, y)) / 255
-            if v < 0.32:
+            if v < 0.28:
                 continue
             px, py = x0 + x * cw, y0 + (y + 1) * ch
             dx = sx - px + rnd.uniform(-70, 70)          # start inside the hologram
@@ -231,10 +253,23 @@ def name_binary(x0, y0, src, height=78, cw=5.2, ch=6.2, max_w=610):
             dist = rnd.uniform(60, 260)
             ex, ey = dist * math.cos(ang), dist * math.sin(ang) * .6
             delay = (x / cols) * 1.1 + rnd.uniform(0, .35)  # builds left to right
-            digits.append(f'<text x="{px:.1f}" y="{py:.1f}" class="fly" fill-opacity="{.5 + .5*v:.2f}" '
+            digits.append(f'<text x="{px:.1f}" y="{py:.1f}" class="fly" fill-opacity="{.7 + .3*v:.2f}" '
                           f'style="--dx:{dx:.0f}px;--dy:{dy:.0f}px;--ex:{ex:.0f}px;--ey:{ey:.0f}px;'
                           f'animation-delay:{delay:.2f}s">{rnd.choice("01")}</text>')
-    defs = f'<g id="nd" class="m" font-size="8.2" font-weight="700">{"".join(digits)}</g>'
+    main = f'<g class="m nlive" font-size="8.4" font-weight="700" fill="#eafff0">{"".join(digits)}</g>'
+
+    # One pre-rendered image of the finished name, used (tinted) for every glitch copy.
+    import base64
+    S = 2
+    mono = ImageFont.truetype("consolab.ttf", 8.4 * S)
+    img = Image.new("RGBA", (round(w * S) + 4, round((h + 3) * S)), (234, 255, 240, 0))
+    dr = ImageDraw.Draw(img)
+    for m in re.finditer(r'x="([\d.]+)" y="([\d.]+)" class="fly" fill-opacity="([\d.]+)"[^>]*>([01])<', main):
+        X, Y, a, c = float(m[1]), float(m[2]), float(m[3]), m[4]
+        dr.text(((X - x0) * S, (Y - y0) * S), c, font=mono, fill=(234, 255, 240, round(255 * a)), anchor="ls")
+    buf = io.BytesIO(); img.save(buf, "PNG", optimize=True)
+    defs = (f'<image id="nimg" x="{x0}" y="{y0}" width="{img.width / S:.1f}" height="{img.height / S:.1f}" '
+            f'href="data:image/png;base64,{base64.b64encode(buf.getvalue()).decode()}"/>')
 
     # slice bands (horizontal strips of the name) that jump during glitches
     bands = []
@@ -247,15 +282,14 @@ def name_binary(x0, y0, src, height=78, cw=5.2, ch=6.2, max_w=610):
         bx, by = x0 + rnd.uniform(0, w - 60), y0 + rnd.uniform(-10, h)
         bw, bh = rnd.uniform(24, 110), rnd.uniform(4, 16)
         blocks.append(f'<rect class="gb gb{i%3}" x="{bx:.0f}" y="{by:.0f}" width="{bw:.0f}" height="{bh:.0f}" '
-                      f'fill="{SPIDER[i%3]}" style="animation-delay:-{rnd.uniform(0, GLITCH_PERIOD):.2f}s"/>')
+                      f'fill="{SPIDER[i%3]}" />')
 
     body = f"""<g class="gname">
-<use href="#nd" class="chm" fill="{SPIDER[0]}" opacity=".85"/>
-<use href="#nd" class="chc" fill="{SPIDER[1]}" opacity=".85"/>
-<use href="#nd" fill="#eafff0" filter="url(#glow)"/>
-<g clip-path="url(#nb0)"><use href="#nd" class="sl0" fill="{SPIDER[2]}"/></g>
-<g clip-path="url(#nb1)"><use href="#nd" class="sl1" fill="{SPIDER[0]}"/></g>
-<g clip-path="url(#nb2)"><use href="#nd" class="sl2" fill="{SPIDER[1]}"/></g>
+<use href="#nimg" class="chm" filter="url(#tintM)"/>
+<use href="#nimg" class="chc" filter="url(#tintC)"/>
+{main}
+<use href="#nimg" class="nstill"/>
+<g clip-path="url(#nb1)"><use href="#nimg" class="sl1" filter="url(#tintY)"/></g>
 {"".join(blocks)}
 </g>"""
     return defs, body, (x0, y0, w, h)
@@ -263,8 +297,18 @@ def name_binary(x0, y0, src, height=78, cw=5.2, ch=6.2, max_w=610):
 
 def name_css(box):
     x0, y0, w, h = box
-    P, Q = NAME_PERIOD, GLITCH_PERIOD
+    P = NAME_PERIOD
     ox, oy = x0 + w / 2, y0 + h / 2
+    hide = "opacity:0;transform:none"
+    kf = "\n".join([
+        burst_kf("chm", hide, ["opacity:.85;transform:translate(-16px,3px)", "opacity:.85;transform:translate(10px,-2px)", "opacity:.85;transform:translate(-26px,0)"]),
+        burst_kf("chc", hide, ["opacity:.85;transform:translate(15px,-3px)", "opacity:.85;transform:translate(-12px,2px)", "opacity:.85;transform:translate(24px,1px)"]),
+        burst_kf("sl0", hide, ["opacity:1;transform:translateX(34px)", "opacity:1;transform:translateX(-18px)", "opacity:1;transform:translateX(52px)"]),
+        burst_kf("sl1", hide, ["opacity:1;transform:translateX(-40px)", "opacity:1;transform:translateX(22px)", "opacity:1;transform:translateX(30px)"]),
+        burst_kf("gb", hide, ["opacity:.85;transform:translateX(18px)", "opacity:.6;transform:translateX(-30px)", "opacity:0"]),
+        burst_kf("gname", "transform:none", ["transform:skewX(-14deg) translateX(8px)", "transform:scale(1.05,.92)", "transform:skewX(9deg) translateX(-6px)"]),
+        burst_kf("fjolt", "transform:none", ["transform:skewX(-10deg) translateX(10px)", "transform:scale(1.04,.94)", "transform:skewX(7deg) translateX(-8px)"]),
+    ])
     return f"""
 .fly{{animation:fly {P}s infinite backwards;transform-box:fill-box;transform-origin:center}}
 @keyframes fly{{
@@ -273,19 +317,15 @@ def name_css(box):
 22%{{transform:none;opacity:1}}
 86%{{transform:none;opacity:1;animation-timing-function:cubic-bezier(.7,0,.9,.4)}}
 100%{{transform:translate(var(--ex),var(--ey)) scale(.3);opacity:0}}}}
-.chm,.chc{{mix-blend-mode:screen}}
-.chm{{animation:chm {Q}s steps(1) infinite}}.chc{{animation:chc {Q}s steps(1) infinite}}
-@keyframes chm{{0%,30%,38%,68%,74%,100%{{transform:translate(-2px,1px)}}31%{{transform:translate(-16px,3px)}}33%{{transform:translate(10px,-2px)}}35%{{transform:translate(-26px,0)}}69%{{transform:translate(14px,2px)}}71%{{transform:translate(-8px,-3px)}}}}
-@keyframes chc{{0%,30%,38%,68%,74%,100%{{transform:translate(2px,-1px)}}31%{{transform:translate(15px,-3px)}}33%{{transform:translate(-12px,2px)}}35%{{transform:translate(24px,1px)}}69%{{transform:translate(-14px,-2px)}}71%{{transform:translate(9px,3px)}}}}
-.sl0,.sl1,.sl2{{opacity:0;mix-blend-mode:screen}}
-.sl0{{animation:sl0 {Q}s steps(1) infinite}}.sl1{{animation:sl1 {Q}s steps(1) infinite}}.sl2{{animation:sl2 {Q}s steps(1) infinite}}
-@keyframes sl0{{0%,30%,37%,100%{{opacity:0;transform:none}}31%{{opacity:1;transform:translateX(34px)}}33%{{opacity:1;transform:translateX(-18px)}}35%{{opacity:1;transform:translateX(52px)}}}}
-@keyframes sl1{{0%,31%,38%,68%,73%,100%{{opacity:0;transform:none}}32%{{opacity:1;transform:translateX(-40px)}}34%{{opacity:1;transform:translateX(22px)}}69%{{opacity:1;transform:translateX(30px)}}71%{{opacity:1;transform:translateX(-26px)}}}}
-@keyframes sl2{{0%,30%,36%,69%,72%,100%{{opacity:0;transform:none}}31%{{opacity:1;transform:translateX(-28px)}}34%{{opacity:1;transform:translateX(44px)}}70%{{opacity:1;transform:translateX(-36px)}}}}
-.gname{{transform-origin:{ox:.0f}px {oy:.0f}px;animation:gname {Q}s steps(1) infinite}}
-@keyframes gname{{0%,30%,37%,68%,73%,100%{{transform:none}}31%{{transform:skewX(-14deg) translateX(8px)}}33%{{transform:scale(1.05,.92)}}35%{{transform:skewX(9deg) translateX(-6px)}}69%{{transform:translateX(-7px) scaleY(1.06)}}71%{{transform:skewX(-8deg)}}}}
-.gb{{opacity:0;mix-blend-mode:screen;animation:gb {Q}s steps(1) infinite}}
-@keyframes gb{{0%,30%,36%,68%,72%,100%{{opacity:0;transform:none}}31%{{opacity:.85;transform:translateX(18px)}}33%{{opacity:.6;transform:translateX(-30px)}}69%{{opacity:.8;transform:translateX(12px)}}}}
+.chm,.chc,.sl0,.sl1,.gb{{opacity:0;mix-blend-mode:screen}}
+.nlive{{animation:nlive {P}s steps(1) infinite}}.nstill{{animation:nstill {P}s steps(1) infinite}}
+@keyframes nlive{{0%,85.9%,100%{{opacity:1}}39%{{opacity:0}}86%{{opacity:1}}}}
+@keyframes nstill{{0%,85.9%,100%{{opacity:0}}39%{{opacity:1}}86%{{opacity:0}}}}
+.chm{{animation:chm {P}s steps(1) infinite}}.chc{{animation:chc {P}s steps(1) infinite}}
+.sl0{{animation:sl0 {P}s steps(1) infinite}}.sl1{{animation:sl1 {P}s steps(1) infinite}}
+.gb{{animation:gb {P}s steps(1) infinite}}
+.gname{{transform-origin:{ox:.0f}px {oy:.0f}px;animation:gname {P}s steps(1) infinite}}
+{kf}
 """
 
 
@@ -322,15 +362,10 @@ def header():
 <pattern id="hex" width="28" height="48.5" patternUnits="userSpaceOnUse" patternTransform="scale(.9)"><path d="M14 0 L28 8.1 V24.2 L14 32.3 L0 24.2 V8.1 Z M14 32.3 V48.5" fill="none" stroke="{G}" stroke-opacity=".09"/></pattern>
 <pattern id="lines" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="1" fill="#000" opacity=".45"/></pattern>
 <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-<filter id="chroma" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
-<feFlood flood-color="#ff2bd6" flood-opacity=".8"/><feComposite in2="SourceAlpha" operator="in" result="m"/>
-<feOffset in="m" dx="-2" result="mo"><animate attributeName="dx" dur="{GLITCH_PERIOD}s" repeatCount="indefinite" calcMode="discrete" values="-2;-14;9;-24;-2;13;-7;-2" keyTimes="0;.31;.33;.35;.37;.69;.71;.73"/></feOffset>
-<feFlood flood-color="#00e5ff" flood-opacity=".8"/><feComposite in2="SourceAlpha" operator="in" result="c"/>
-<feOffset in="c" dx="2" result="co"><animate attributeName="dx" dur="{GLITCH_PERIOD}s" repeatCount="indefinite" calcMode="discrete" values="2;15;-11;22;2;-13;8;2" keyTimes="0;.31;.33;.35;.37;.69;.71;.73"/></feOffset>
-<feBlend in="mo" in2="co" mode="screen" result="mc"/>
-<feMerge><feMergeNode in="mc"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 <filter id="tintY"><feFlood flood-color="#ffe600"/><feComposite in2="SourceAlpha" operator="in"/></filter>
 <filter id="tintM"><feFlood flood-color="#ff2bd6"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+<filter id="tintW"><feFlood flood-color="#eafff0"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+<filter id="tintC"><feFlood flood-color="#00e5ff"/><feComposite in2="SourceAlpha" operator="in"/></filter>
 <clipPath id="fb0"><rect x="{cx-R}" y="{cy-60}" width="{2*R}" height="34"/></clipPath>
 <clipPath id="fb1"><rect x="{cx-R}" y="{cy+40}" width="{2*R}" height="22"/></clipPath>
 <clipPath id="card"><path d="{chamfer(0, 0, W, H, 26)}"/></clipPath>
@@ -347,22 +382,23 @@ def header():
 <path d="M{W-1},{H-90} V{H-27} L{W-27},{H-1} H{W-260}" fill="none" stroke="{G}" stroke-width="3" filter="url(#glow)"/>"""]
 
     # ---- hologram: rings + face
+    face_defs, face_body = face_raster(fx, fy)
     ticks = "".join(f'<line x1="{cx}" y1="{cy-R-22}" x2="{cx}" y2="{cy-R-(30 if k % 5 else 38)}" transform="rotate({k*6} {cx} {cy})"/>' for k in range(60))
     b.append(f"""<circle cx="{cx}" cy="{cy}" r="{R+40}" fill="url(#halo)"/>
 <circle class="ping" cx="{cx}" cy="{cy}" r="{R}" fill="none" stroke="{G}" stroke-width="1.5"/>
 <circle cx="{cx}" cy="{cy}" r="{R}" fill="#020604"/>
 <g clip-path="url(#holo)">
-<g class="fjolt"><use href="#fc" filter="url(#chroma)"/></g>
-<g clip-path="url(#fb0)"><use href="#fc" class="sl0" filter="url(#tintY)"/></g>
-<g clip-path="url(#fb1)"><use href="#fc" class="sl2" filter="url(#tintM)"/></g>
+<g class="fjolt"><use href="#fA" class="chm" filter="url(#tintM)"/><use href="#fA" class="chc" filter="url(#tintC)"/>
+{face_body}</g>
+<g clip-path="url(#fb0)"><use href="#fA" class="sl0" filter="url(#tintY)"/></g>
 <rect class="scan" x="{cx-R}" y="{cy-30}" width="{2*R}" height="60" fill="url(#scanG)"/>
 <circle cx="{cx}" cy="{cy}" r="{R}" fill="url(#vig)"/></g>
 <circle cx="{cx}" cy="{cy}" r="{R}" fill="none" stroke="{G}" stroke-width="2" filter="url(#glow)"/>
 <g class="r1" stroke="{G}" stroke-opacity=".55" stroke-width="1.4">{ticks}</g>
-<g class="r2" fill="none" stroke="{G}" stroke-width="4" stroke-linecap="round" filter="url(#glow)">
+<g class="r2" fill="none" stroke="{G}" stroke-width="4" stroke-linecap="round">
 <path d="M{cx},{cy-R-12} A{R+12},{R+12} 0 0,1 {cx+R+12},{cy}"/>
 <path d="M{cx},{cy+R+12} A{R+12},{R+12} 0 0,1 {cx-R-12},{cy}" stroke-opacity=".5"/></g>
-<g class="r3"><circle cx="{cx+R+44}" cy="{cy}" r="4" fill="#fff" filter="url(#glow)"/></g>
+<g class="r3"><circle cx="{cx+R+44}" cy="{cy}" r="4" fill="#fff"/></g>
 <circle cx="{cx}" cy="{cy}" r="{R+48}" fill="none" stroke="{G}" stroke-opacity=".3" stroke-dasharray="2 8"/>
 <g class="m" font-size="12" fill="{G}">
 <text x="{cx-R-62}" y="{cy-R-18}" text-anchor="end">ID::SAURABH-J14</text>
@@ -417,12 +453,11 @@ def header():
 <circle cx="70" cy="436" r="4" fill="{G}" class="pulse"/>
 <text x="84" y="441" fill="{MUTED}">uplink stable · github.com/Saurabh-J14</text>
 </g>""")
-    b.insert(1, f"<defs>{name_defs}{face_svg(fx, fy)}</defs>")
+    b.insert(1, f"<defs>{name_defs}{face_defs}</defs>")
     css += f"""
 .frow{{animation:rowfly {NAME_PERIOD}s infinite backwards}}
 @keyframes rowfly{{0%{{transform:translate(var(--dx),var(--dy));opacity:0;animation-timing-function:cubic-bezier(.12,.9,.22,1)}}4%{{opacity:1}}22%{{transform:none;opacity:1}}86%{{transform:none;opacity:1;animation-timing-function:cubic-bezier(.7,0,.9,.4)}}100%{{transform:translate(var(--ex),var(--ey));opacity:0}}}}
 .fjolt{{transform-origin:{cx}px {cy}px;animation:fjolt {GLITCH_PERIOD}s steps(1) infinite}}
-@keyframes fjolt{{0%,30%,37%,68%,73%,100%{{transform:none}}31%{{transform:skewX(-10deg) translateX(10px)}}33%{{transform:scale(1.04,.94)}}35%{{transform:skewX(7deg) translateX(-8px)}}69%{{transform:translateX(9px) scaleY(1.05)}}71%{{transform:skewX(-6deg)}}}}
 """
     write("header.svg", svg(W, H, "\n".join(b), css + name_css(name_box)))
 
