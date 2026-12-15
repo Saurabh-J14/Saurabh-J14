@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="212" viewBox="0 0 500 212">
+<style>.m{font-family:Consolas,'JetBrains Mono','SF Mono','Courier New',monospace}.s{font-family:'Segoe UI',-apple-system,Ubuntu,'Helvetica Neue',Arial,sans-serif}@keyframes sh{from{transform:translateX(-160px)}to{transform:translateX(1200px)}}.sh{animation:sh 4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}.pulse{animation:pulse 1.6s ease-in-out infinite}</style>
+<defs><linearGradient id="shine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<clipPath id="c"><rect width="500" height="212" rx="12"/></clipPath></defs>
+<g clip-path="url(#c)"><rect width="500" height="212" fill="#0d1117"/>
+<rect width="500" height="3" fill="#39d353"/><rect class="sh" width="160" height="3" fill="url(#shine)"/></g>
+<rect x=".5" y=".5" width="499" height="211" rx="12" fill="none" stroke="#1f2d24"/>
+<text x="28" y="66" class="s" font-size="30" font-weight="700" fill="#e6edf3">PhiTech Web</text>
+<rect x="381" y="40" width="91" height="28" rx="14" fill="#39d353" fill-opacity=".1" stroke="#39d353" stroke-opacity=".6"/>
+<circle cx="397" cy="54" r="4.5" fill="#39d353"/>
+<text x="408" y="60" class="s" font-size="15" font-weight="600" fill="#39d353">Shipped</text>
+<text x="28" y="112" class="s" font-size="20" fill="#8b949e">Web console for utility operations:</text><text x="28" y="142" class="s" font-size="20" fill="#8b949e">consumers, meters, feeders, transformers.</text>
+<line x1="28" y1="164" x2="472" y2="164" stroke="#1f2d24"/>
+<circle cx="36" cy="189" r="7" fill="#f1e05a"/><text x="52" y="195" class="s" font-size="17" fill="#e6edf3">JavaScript</text>
+<text x="472" y="195" text-anchor="end" class="m" font-size="16" fill="#39d353">React · Vite · Tailwind</text>
+</svg>

@@ -1,32 +1,36 @@
-<img src="assets/header.svg" width="100%" alt="Saurabh Jaiswal — Android, Web and Unity developer"/>
+<img src="assets/header.svg" width="100%" alt="Saurabh Jaiswal, Android developer, shown as a binary matrix portrait"/>
 
-### About me
-
-I build apps across three platforms: **Android** apps in Kotlin and Java, **web** apps in React and TypeScript, and **games** in Unity and C#.
-
-- 🎮 Currently building **[VeilStrike](https://github.com/Saurabh-J14/veilstrike_game)**, a tactical stealth shooter in Unity
-- 📱 Shipped Android apps for ride booking, maps and field operations
-- 🌐 Building web front ends with React, backed by headless CMS (Sanity)
-- 🤝 Open to collaboration and freelance work
-
-### Tech stack
-
-<p>
-  <img src="https://skillicons.dev/icons?i=kotlin,java,androidstudio,react,js,ts,html,css,unity,cs,git,postman&perline=12" alt="Kotlin, Java, Android Studio, React, JavaScript, TypeScript, HTML, CSS, Unity, C#, Git, Postman"/>
-</p>
+```kotlin
+object Saurabh {
+    val role     = "Android Developer"
+    val code     = listOf("Kotlin", "Java")
+    val buildsFor = "power utilities: network maps, GIS, field surveys, consumer data"
+    val shipped  = "KSEB UtilityNet, PhiTech, power network & contingency apps"
+    val sideQuest = "VeilStrike, a stealth shooter in Unity"
+    val status   = "Open to Android roles and freelance work"
+}
+```
 
 ### Featured projects
 
 <p>
-  <a href="https://github.com/Saurabh-J14/veilstrike_game"><img src="assets/card-veilstrike.svg" width="49%" alt="VeilStrike"/></a>
-  <a href="https://github.com/Saurabh-J14/DubiTaxi"><img src="assets/card-dubitaxi.svg" width="49%" alt="DubiTaxi"/></a>
-  <a href="https://github.com/Saurabh-J14/Saurabh_Portfolio"><img src="assets/card-portfolio.svg" width="49%" alt="Portfolio"/></a>
-  <a href="https://github.com/Saurabh-J14/KeralaPower_Utility"><img src="assets/card-power.svg" width="49%" alt="Power Utility Suite"/></a>
+  <a href="https://github.com/Saurabh-J14/kerala_release_application"><img src="assets/card-kseb.svg" width="100%" alt="KSEB UtilityNet: Android app for Kerala State Electricity Board"/></a>
+</p>
+<p>
+  <a href="https://github.com/Saurabh-J14/phitech-web"><img src="assets/card-phitech.svg" width="49%" alt="PhiTech Web dashboard"/></a>
+  <a href="https://github.com/Saurabh-J14/veilstrike_game"><img src="assets/card-veilstrike.svg" width="49%" alt="VeilStrike, Unity game"/></a>
 </p>
 
-### GitHub stats
+### Tech stack
 
 <p>
-  <img src="https://github-readme-stats.vercel.app/api?username=Saurabh-J14&show_icons=true&hide_border=true&count_private=true&bg_color=0d1117&title_color=22d3ee&icon_color=a78bfa&text_color=c9d1d9&ring_color=22d3ee" height="165" alt="GitHub stats"/>
-  <img src="https://github-readme-stats.vercel.app/api/top-langs/?username=Saurabh-J14&layout=compact&hide_border=true&bg_color=0d1117&title_color=22d3ee&text_color=c9d1d9" height="165" alt="Top languages"/>
+  <img src="https://skillicons.dev/icons?i=kotlin,java,androidstudio,gradle,git,postman,react,js,unity,cs&perline=10&theme=dark" alt="Kotlin, Java, Android Studio, Gradle, Git, Postman, React, JavaScript, Unity, C#"/>
 </p>
+
+### Contribution activity
+
+<img src="assets/contributions.svg" width="100%" alt="Contribution graph for the last year, generated daily from GitHub"/>
+<img src="assets/languages.svg" width="100%" alt="Languages used across public repositories"/>
+<img src="assets/snake.svg" width="100%" alt="Snake eating the contribution graph"/>
+
+<sub>Cards are built from GitHub data every day by <a href=".github/workflows/profile.yml">a GitHub Action</a>, no third-party stats service.</sub>
