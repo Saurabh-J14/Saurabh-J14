@@ -1,8 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="327" viewBox="0 0 1000 327">
 <style>.m{font-family:Consolas,'JetBrains Mono','SF Mono','Courier New',monospace}.s{font-family:'Segoe UI',-apple-system,Ubuntu,'Helvetica Neue',Arial,sans-serif}
 @keyframes pop{from{opacity:0}to{opacity:1}}rect[rx="3"]{animation:pop .6s ease-out both}</style>
-<rect x=".5" y=".5" width="999" height="326" rx="12" fill="#0d1117" stroke="#1f2d24"/>
-<rect x="1" y="1" width="998" height="3" fill="#39d353"/>
+<defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#39d353" stroke-opacity=".05"/></pattern>
+<linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#39d353" stop-opacity="0"/><stop offset="1" stop-color="#39d353" stop-opacity=".07"/></linearGradient>
+<filter id="glow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<clipPath id="fr"><path d="M18,0 H1000 V309 L982,327 H0 V18 Z"/></clipPath></defs>
+<style>@keyframes scan{from{transform:translateY(-50px)}to{transform:translateY(377px)}}.scan{animation:scan 6s linear infinite}</style>
+<g clip-path="url(#fr)"><rect width="1000" height="327" fill="#070b0d"/><rect width="1000" height="327" fill="url(#grid)"/>
+<rect class="scan" width="1000" height="50" fill="url(#sg)"/></g>
+<path d="M18.5,0.5 H999.5 V308.5 L981.5,326.5 H0.5 V18.5 Z" fill="none" stroke="#39d353" stroke-opacity=".35"/>
+<path d="M.5,60 V18.5 L18.5,.5 H140" fill="none" stroke="#39d353" stroke-width="2.5" filter="url(#glow)"/>
+<path d="M999.5,277 V308.5 L981.5,326.5 H880" fill="none" stroke="#39d353" stroke-width="2.5" filter="url(#glow)"/>
 <text x="28" y="42" class="m" font-size="17" fill="#39d353">$ git log --since="1 year ago" <tspan fill="#8b949e"># live from GitHub · 15 Dec 2026</tspan></text>
 <text x="28" y="88" class="s" font-size="30" font-weight="700" fill="#39d353">0</text><text x="28" y="108" class="m" font-size="13" fill="#8b949e">contributions</text><text x="188" y="88" class="s" font-size="30" font-weight="700" fill="#39d353">0</text><text x="188" y="108" class="m" font-size="13" fill="#8b949e">current streak</text><text x="348" y="88" class="s" font-size="30" font-weight="700" fill="#39d353">0</text><text x="348" y="108" class="m" font-size="13" fill="#8b949e">longest streak</text><text x="508" y="88" class="s" font-size="30" font-weight="700" fill="#39d353">0</text><text x="508" y="108" class="m" font-size="13" fill="#8b949e">active days</text>
 <text x="972" y="88" text-anchor="end" class="m" font-size="13" fill="#8b949e">no public contributions yet</text>

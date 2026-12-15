@@ -39,6 +39,21 @@ def get(url, raw=False):
     return body if raw else json.loads(body)
 
 
+def frame(W, H, c=18):
+    """Sci-fi panel: chamfered corners, faint grid, glowing corner brackets, moving scan band."""
+    shape = lambda x, y, w, h: f"M{x+c},{y} H{x+w} V{y+h-c} L{x+w-c},{y+h} H{x} V{y+c} Z"
+    return f"""<defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="{G}" stroke-opacity=".05"/></pattern>
+<linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{G}" stop-opacity="0"/><stop offset="1" stop-color="{G}" stop-opacity=".07"/></linearGradient>
+<filter id="glow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<clipPath id="fr"><path d="{shape(0, 0, W, H)}"/></clipPath></defs>
+<style>@keyframes scan{{from{{transform:translateY(-50px)}}to{{transform:translateY({H+50}px)}}}}.scan{{animation:scan 6s linear infinite}}</style>
+<g clip-path="url(#fr)"><rect width="{W}" height="{H}" fill="#070b0d"/><rect width="{W}" height="{H}" fill="url(#grid)"/>
+<rect class="scan" width="{W}" height="50" fill="url(#sg)"/></g>
+<path d="{shape(.5, .5, W-1, H-1)}" fill="none" stroke="{G}" stroke-opacity=".35"/>
+<path d="M.5,60 V{c+.5} L{c+.5},.5 H140" fill="none" stroke="{G}" stroke-width="2.5" filter="url(#glow)"/>
+<path d="M{W-.5},{H-50} V{H-c-.5} L{W-c-.5},{H-.5} H{W-120}" fill="none" stroke="{G}" stroke-width="2.5" filter="url(#glow)"/>"""
+
+
 # ------------------------------------------------------- contributions ----
 def contributions():
     page = get(f"https://github.com/users/{USER}/contributions", raw=True)
@@ -108,8 +123,7 @@ def contrib_svg(days):
 
     body = f"""<style>.m{{{MONO}}}.s{{{SANS}}}
 @keyframes pop{{from{{opacity:0}}to{{opacity:1}}}}rect[rx="3"]{{animation:pop .6s ease-out both}}</style>
-<rect x=".5" y=".5" width="{W-1}" height="{H-1}" rx="12" fill="{BG}" stroke="{BORDER}"/>
-<rect x="1" y="1" width="{W-2}" height="3" fill="{G}"/>
+{frame(W, H)}
 <text x="28" y="42" class="m" font-size="17" fill="{G}">$ git log --since="1 year ago" <tspan fill="{MUTED}"># live from GitHub · {updated}</tspan></text>
 {"".join(sx)}
 <text x="{W-28}" y="88" text-anchor="end" class="m" font-size="13" fill="{MUTED}">{html.escape(best_txt)}</text>
@@ -151,8 +165,7 @@ def lang_svg(langs, n_repos):
                     f'<text x="{cx+440}" y="{cy}" text-anchor="end" class="m" font-size="15" fill="{G}">{100*b/total:.1f}%</text>')
     body = f"""<style>.m{{{MONO}}}.s{{{SANS}}}</style>
 <defs><clipPath id="bar"><rect x="28" y="64" width="{W-56}" height="12" rx="6"/></clipPath></defs>
-<rect x=".5" y=".5" width="{W-1}" height="{H-1}" rx="12" fill="{BG}" stroke="{BORDER}"/>
-<rect x="1" y="1" width="{W-2}" height="3" fill="{G}"/>
+{frame(W, H)}
 <text x="28" y="42" class="m" font-size="17" fill="{G}">$ languages --by-bytes <tspan fill="{MUTED}"># across {n_repos} public repos</tspan></text>
 <g clip-path="url(#bar)">{"".join(bar)}</g>
 {"".join(rows)}"""

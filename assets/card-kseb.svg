@@ -1,17 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="242" viewBox="0 0 1000 242">
 <style>.m{font-family:Consolas,'JetBrains Mono','SF Mono','Courier New',monospace}.s{font-family:'Segoe UI',-apple-system,Ubuntu,'Helvetica Neue',Arial,sans-serif}@keyframes sh{from{transform:translateX(-160px)}to{transform:translateX(1200px)}}.sh{animation:sh 4s ease-in-out infinite}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}.pulse{animation:pulse 1.6s ease-in-out infinite}</style>
-<defs><linearGradient id="shine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-<clipPath id="c"><rect width="1000" height="242" rx="12"/></clipPath></defs>
-<g clip-path="url(#c)"><rect width="1000" height="242" fill="#0d1117"/>
-<rect width="1000" height="3" fill="#39d353"/><rect class="sh" width="160" height="3" fill="url(#shine)"/></g>
-<rect x=".5" y=".5" width="999" height="241" rx="12" fill="none" stroke="#1f2d24"/>
-<text x="28" y="66" class="s" font-size="30" font-weight="700" fill="#e6edf3">KSEB UtilityNet</text>
-<rect x="856" y="40" width="116" height="28" rx="14" fill="#39d353" fill-opacity=".1" stroke="#39d353" stroke-opacity=".6"/>
-<circle cx="872" cy="54" r="4.5" fill="#39d353"/>
-<text x="883" y="60" class="s" font-size="15" font-weight="600" fill="#39d353">Production</text>
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}.pulse{animation:pulse 1.6s ease-in-out infinite}
+@keyframes scan{from{transform:translateY(-40px)}to{transform:translateY(400px)}}.scan{animation:scan 5s linear infinite}</style>
+<defs><linearGradient id="shine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#39d353" stop-opacity="0"/><stop offset="1" stop-color="#39d353" stop-opacity=".08"/></linearGradient>
+<pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#39d353" stroke-opacity=".05"/></pattern>
+<filter id="glow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<clipPath id="c"><path d="M18,0 H1000 V224 L982,242 H0 V18 Z"/></clipPath></defs>
+<g clip-path="url(#c)"><rect width="1000" height="242" fill="#070b0d"/><rect width="1000" height="242" fill="url(#grid)"/>
+<rect class="scan" width="1000" height="40" fill="url(#sg)"/>
+<rect class="sh" y="0" width="160" height="2" fill="url(#shine)"/></g>
+<path d="M18.5,0.5 H999.5 V223.5 L981.5,241.5 H0.5 V18.5 Z" fill="none" stroke="#39d353" stroke-opacity=".35"/>
+<path d="M.5,60 V18.5 L18.5,.5 H120" fill="none" stroke="#39d353" stroke-width="2.5" filter="url(#glow)"/>
+<path d="M999.5,192 V223.5 L981.5,241.5 H900" fill="none" stroke="#39d353" stroke-width="2.5" filter="url(#glow)"/>
+<text x="28" y="34" class="m" font-size="13" fill="#39d353" fill-opacity=".7" letter-spacing="2">PROJECT_01</text>
+<text x="28" y="70" class="s" font-size="30" font-weight="700" fill="#e6edf3">KSEB UtilityNet</text>
+<path d="M858.0,44 H972.0 V64 L964.0,72 H850.0 V52 Z" fill="#39d353" fill-opacity=".1" stroke="#39d353" stroke-opacity=".7"/>
+<circle class="pulse" cx="866" cy="58" r="4.5" fill="#39d353"/>
+<text x="878" y="63" class="m" font-size="14" fill="#39d353" letter-spacing="1">PRODUCTION</text>
 <text x="28" y="112" class="s" font-size="20" fill="#8b949e">Android app for Kerala State Electricity Board:</text><text x="28" y="142" class="s" font-size="20" fill="#8b949e">network survey, GIS maps, load-flow studies</text><text x="28" y="172" class="s" font-size="20" fill="#8b949e">and SLD uploads to the KSEB document system.</text>
-<line x1="28" y1="194" x2="972" y2="194" stroke="#1f2d24"/>
+<line x1="28" y1="194" x2="972" y2="194" stroke="#39d353" stroke-opacity=".2" stroke-dasharray="4 4"/>
 <circle cx="36" cy="219" r="7" fill="#b07219"/><text x="52" y="225" class="s" font-size="17" fill="#e6edf3">Java</text>
 <text x="972" y="225" text-anchor="end" class="m" font-size="16" fill="#39d353">Android · osmdroid · OIDC SSO</text>
 </svg>

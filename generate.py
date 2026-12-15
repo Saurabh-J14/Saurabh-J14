@@ -108,29 +108,50 @@ def face_grid(cols, rows):
 
 
 def face_svg(x0, y0, cols=60, rows=50, cw=6.0, ch=8.0):
-    """Binary portrait as grouped <text>/<tspan>; each run of equal level is one tspan."""
-    op = {1: .28, 2: .52, 3: .74, 4: .92, 5: 1}
+    """Animated binary portrait.
+
+    Every row is drawn twice with different random bits; the two copies swap on a
+    per-row timer (steps), so the 0s and 1s visibly flip. Each row also rides a
+    brightness wave that runs top to bottom, and a few rows glitch sideways.
+    """
+    op = {1: .35, 2: .62, 3: .82, 4: .95, 5: 1}
     try:
         grid = face_grid(cols, rows)
     except Exception as e:  # no Pillow / offline: keep a placeholder so the build still works
         print("face skipped:", e)
         return ""
-    out = [f'<g class="m face" font-size="9" fill="{G}">']
-    for y, row in enumerate(grid):
-        spans, x = [], 0
+    rnd = random.Random(99)
+    glitch_rows = set(rnd.sample(range(rows), 9))
+
+    def spans(row, flip):
+        out, x = [], 0
         while x < cols:
             lvl = row[x][1]
             j = x
             while j < cols and row[j][1] == lvl:
                 j += 1
             if lvl:
-                txt = "".join(c for c, _ in row[x:j])
+                bits = "".join(("1" if c == "0" else "0") if flip and rnd.random() < .6 else c
+                               for c, _ in row[x:j])
                 fill = f' fill="{TXT}"' if lvl == 5 else ""
-                spans.append(f'<tspan x="{x0 + x*cw:.0f}" fill-opacity="{op[lvl]}"{fill} '
-                             f'textLength="{(j-x)*cw-1.6:.1f}" lengthAdjust="spacing">{txt}</tspan>')
+                out.append(f'<tspan x="{x0 + x*cw:.0f}" fill-opacity="{op[lvl]}"{fill} '
+                           f'textLength="{(j-x)*cw-1.6:.1f}" lengthAdjust="spacing">{bits}</tspan>')
             x = j
-        if spans:
-            out.append(f'<text y="{y0 + (y+1)*ch:.0f}">{"".join(spans)}</text>')
+        return "".join(out)
+
+    out = [f'<g class="m" font-size="9" fill="{G}">']
+    for y, row in enumerate(grid):
+        a = spans(row, False)
+        if not a:
+            continue
+        b = spans(row, True)
+        ty = y0 + (y + 1) * ch
+        fd = rnd.uniform(.6, 2.6)             # how often this row flips
+        inner = (f'<text class="fa" y="{ty:.0f}" style="animation-duration:{fd:.2f}s">{a}</text>'
+                 f'<text class="fb" y="{ty:.0f}" style="animation-duration:{fd:.2f}s">{b}</text>')
+        if y in glitch_rows:
+            inner = f'<g class="gl" style="animation-delay:-{rnd.uniform(0, 7):.1f}s">{inner}</g>'
+        out.append(f'<g class="wv" style="animation-delay:{y*0.07:.2f}s">{inner}</g>')
     out.append("</g>")
     return "\n".join(out)
 
@@ -142,53 +163,98 @@ def rain(x0, y0, w, h, n=16, seed=3):
     for i in range(n):
         x = x0 + (i + rnd.random() * .6) * w / n
         L = rnd.randint(8, 16)
-        txt = "".join(f'<tspan x="{x:.0f}" dy="14">{rnd.choice("01")}</tspan>' for _ in range(L))
+        txt = "".join(f'<tspan x="{x:.0f}" dy="14"{" fill-opacity=\".25\"" if k < L-1 else " fill=\"#fff\""}>{rnd.choice("01")}</tspan>'
+                      for k in range(L))
         dur, delay = rnd.uniform(5, 11), -rnd.uniform(0, 10)
         cols.append(f'<text class="m drop" y="{y0 - L*14}" font-size="12" fill="{G}" '
                     f'style="animation-duration:{dur:.1f}s;animation-delay:{delay:.1f}s">{txt}</text>')
-    return f'<g opacity=".22">{"".join(cols)}</g>'
+    return f'<g opacity=".5">{"".join(cols)}</g>'
+
+
+def chamfer(x, y, w, h, c=14):
+    """Sci-fi panel outline: rectangle with two cut corners."""
+    return f"M{x+c},{y} H{x+w} V{y+h-c} L{x+w-c},{y+h} H{x} V{y+c} Z"
 
 
 # -------------------------------------------------------------- HEADER ----
 def header():
     W, H = 1200, 440
-    fx, fy, fw, fh = 790, 20, 360, 400          # face box
+    cx, cy, R = 975, 220, 168                    # face hologram
+    fx, fy = cx - 180, cy - 175                  # face grid origin (360 x 400)
     css = f"""
 @keyframes blink{{0%,49%{{opacity:1}}50%,100%{{opacity:0}}}}.blink{{animation:blink 1s steps(1) infinite}}
 @keyframes fall{{from{{transform:translateY(0)}}to{{transform:translateY({H+240}px)}}}}.drop{{animation:fall 8s linear infinite}}
-@keyframes scan{{from{{transform:translateY(-60px)}}to{{transform:translateY({fh+60}px)}}}}.scan{{animation:scan 5s linear infinite}}
-@keyframes flick{{0%,93%,100%{{opacity:1}}94%{{opacity:.55}}96%{{opacity:1}}97%{{opacity:.7}}}}.face{{animation:flick 6s infinite}}
-@keyframes up{{from{{opacity:0;transform:translateY(8px)}}to{{opacity:1;transform:none}}}}.in{{animation:up .8s ease-out both}}
+@keyframes spin{{to{{transform:rotate(360deg)}}}}
+.r1{{transform-origin:{cx}px {cy}px;animation:spin 30s linear infinite}}
+.r2{{transform-origin:{cx}px {cy}px;animation:spin 14s linear infinite reverse}}
+.r3{{transform-origin:{cx}px {cy}px;animation:spin 8s linear infinite}}
+@keyframes scan{{0%{{transform:translateY({-R-40}px)}}100%{{transform:translateY({R+40}px)}}}}.scan{{animation:scan 3.2s cubic-bezier(.5,0,.5,1) infinite alternate}}
+@keyframes fa{{0%{{opacity:1}}50%{{opacity:0}}}}@keyframes fb{{0%{{opacity:0}}50%{{opacity:1}}}}
+.fa{{animation:fa 1.5s steps(1) infinite}}.fb{{animation:fb 1.5s steps(1) infinite}}
+@keyframes wv{{0%,100%{{opacity:.72}}12%{{opacity:1}}30%{{opacity:.72}}}}.wv{{animation:wv 3.5s linear infinite}}
+@keyframes gl{{0%,88%,100%{{transform:none}}89%{{transform:translateX(14px)}}91%{{transform:translateX(-9px)}}93%{{transform:translateX(5px)}}95%{{transform:none}}}}.gl{{animation:gl 7s steps(1) infinite}}
+@keyframes g1{{0%,86%,100%{{opacity:0;transform:none}}87%{{opacity:.9;transform:translate(-5px,-2px)}}90%{{opacity:.9;transform:translate(4px,1px)}}92%{{opacity:0}}}}
+.g1{{animation:g1 5s steps(1) infinite}}.g2{{animation:g1 5s steps(1) infinite;animation-delay:-.15s}}
+@keyframes dash{{to{{stroke-dashoffset:-400}}}}.dash{{animation:dash 6s linear infinite}}
+@keyframes pulse{{0%,100%{{opacity:1}}50%{{opacity:.25}}}}.pulse{{animation:pulse 1.4s ease-in-out infinite}}
+@keyframes ring{{0%{{transform:scale(1);opacity:.7}}100%{{transform:scale(1.35);opacity:0}}}}.ping{{transform-origin:{cx}px {cy}px;animation:ring 3s ease-out infinite}}
 """
     b = [f"""<defs>
-<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{BG}"/><stop offset="1" stop-color="{BG2}"/></linearGradient>
-<linearGradient id="scanG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{G}" stop-opacity="0"/><stop offset=".85" stop-color="{G}" stop-opacity=".16"/><stop offset="1" stop-color="{G}" stop-opacity=".5"/></linearGradient>
-<pattern id="lines" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#000" opacity=".35"/></pattern>
-<clipPath id="card"><rect width="{W}" height="{H}" rx="14"/></clipPath>
-<clipPath id="fbox"><rect x="{fx}" y="{fy}" width="{fw}" height="{fh}"/></clipPath>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#05080a"/><stop offset=".6" stop-color="{BG}"/><stop offset="1" stop-color="#03140b"/></linearGradient>
+<radialGradient id="halo" cx=".5" cy=".5" r=".5"><stop offset=".55" stop-color="{G}" stop-opacity=".16"/><stop offset="1" stop-color="{G}" stop-opacity="0"/></radialGradient>
+<radialGradient id="vig" cx=".5" cy=".5" r=".5"><stop offset=".82" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".7"/></radialGradient>
+<linearGradient id="scanG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{G}" stop-opacity="0"/><stop offset=".8" stop-color="{G}" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity=".7"/></linearGradient>
+<linearGradient id="fadeR" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".55" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<mask id="hexmask"><rect width="{W}" height="{H}" fill="url(#fadeR)"/></mask>
+<pattern id="hex" width="28" height="48.5" patternUnits="userSpaceOnUse" patternTransform="scale(.9)"><path d="M14 0 L28 8.1 V24.2 L14 32.3 L0 24.2 V8.1 Z M14 32.3 V48.5" fill="none" stroke="{G}" stroke-opacity=".09"/></pattern>
+<pattern id="lines" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="1" fill="#000" opacity=".45"/></pattern>
+<filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<clipPath id="card"><path d="{chamfer(0, 0, W, H, 26)}"/></clipPath>
+<clipPath id="holo"><circle cx="{cx}" cy="{cy}" r="{R}"/></clipPath>
 </defs>
 <g clip-path="url(#card)">
 <rect width="{W}" height="{H}" fill="url(#bg)"/>
-{rain(0, 0, W, H, n=34)}
-<rect x="0" y="{H-3}" width="{W}" height="3" fill="{G}"/>
+<rect width="{W}" height="{H}" fill="url(#hex)" mask="url(#hexmask)"/>
+{rain(0, 0, W, H, n=38)}
+<rect width="{W}" height="{H}" fill="url(#lines)"/>
 </g>
-<rect x=".5" y=".5" width="{W-1}" height="{H-1}" rx="14" fill="none" stroke="{BORDER}"/>"""]
+<path d="{chamfer(1, 1, W-2, H-2, 26)}" fill="none" stroke="{G}" stroke-opacity=".35"/>
+<path d="M1,90 V27 L27,1 H260" fill="none" stroke="{G}" stroke-width="3" filter="url(#glow)"/>
+<path d="M{W-1},{H-90} V{H-27} L{W-27},{H-1} H{W-260}" fill="none" stroke="{G}" stroke-width="3" filter="url(#glow)"/>"""]
 
-    # face panel
-    corner = lambda x, y, dx, dy: f'<path d="M{x},{y+dy*22} V{y} H{x+dx*22}" fill="none" stroke="{G}" stroke-width="2"/>'
-    b.append(f'<rect x="{fx}" y="{fy}" width="{fw}" height="{fh}" fill="{BG}" opacity=".85"/>')
-    b.append(f'<g clip-path="url(#fbox)">{face_svg(fx, fy)}'
-             f'<rect class="scan" x="{fx}" y="{fy}" width="{fw}" height="60" fill="url(#scanG)"/>'
-             f'<rect x="{fx}" y="{fy}" width="{fw}" height="{fh}" fill="url(#lines)"/></g>')
-    b.append(corner(fx-6, fy-6, 1, 1) + corner(fx+fw+6, fy-6, -1, 1)
-             + corner(fx-6, fy+fh+6, 1, -1) + corner(fx+fw+6, fy+fh+6, -1, -1))
-
-    # text block
-    b.append(f"""<g class="in">
-<text x="64" y="96" class="m" font-size="19" fill="{G}">saurabh@android:~$ <tspan fill="{TXT}">whoami</tspan></text>
-<text x="60" y="178" class="s" font-size="74" font-weight="800" fill="{TXT}" letter-spacing="-1">{escape(NAME)}</text>
-<text x="64" y="236" class="m" font-size="30" fill="{G}">&gt;</text>
+    # ---- hologram: rings + face
+    ticks = "".join(f'<line x1="{cx}" y1="{cy-R-22}" x2="{cx}" y2="{cy-R-(30 if k % 5 else 38)}" transform="rotate({k*6} {cx} {cy})"/>' for k in range(60))
+    b.append(f"""<circle cx="{cx}" cy="{cy}" r="{R+40}" fill="url(#halo)"/>
+<circle class="ping" cx="{cx}" cy="{cy}" r="{R}" fill="none" stroke="{G}" stroke-width="1.5"/>
+<circle cx="{cx}" cy="{cy}" r="{R}" fill="#020604"/>
+<g clip-path="url(#holo)">{face_svg(fx, fy)}
+<rect class="scan" x="{cx-R}" y="{cy-30}" width="{2*R}" height="60" fill="url(#scanG)"/>
+<circle cx="{cx}" cy="{cy}" r="{R}" fill="url(#vig)"/></g>
+<circle cx="{cx}" cy="{cy}" r="{R}" fill="none" stroke="{G}" stroke-width="2" filter="url(#glow)"/>
+<g class="r1" stroke="{G}" stroke-opacity=".55" stroke-width="1.4">{ticks}</g>
+<g class="r2" fill="none" stroke="{G}" stroke-width="4" stroke-linecap="round" filter="url(#glow)">
+<path d="M{cx},{cy-R-12} A{R+12},{R+12} 0 0,1 {cx+R+12},{cy}"/>
+<path d="M{cx},{cy+R+12} A{R+12},{R+12} 0 0,1 {cx-R-12},{cy}" stroke-opacity=".5"/></g>
+<g class="r3"><circle cx="{cx+R+44}" cy="{cy}" r="4" fill="#fff" filter="url(#glow)"/></g>
+<circle cx="{cx}" cy="{cy}" r="{R+48}" fill="none" stroke="{G}" stroke-opacity=".3" stroke-dasharray="2 8"/>
+<g class="m" font-size="12" fill="{G}">
+<text x="{cx-R-58}" y="{cy-R+8}" text-anchor="end">ID::SAURABH-J14</text>
+<text x="{cx-R-58}" y="{cy-R+24}" text-anchor="end" fill-opacity=".6">BINARY.FACE // v3</text>
+<path d="M{cx-R-54},{cy-R+4} H{cx-R-30} L{cx-R+4},{cy-R+38}" fill="none" stroke="{G}" stroke-opacity=".6"/>
+<text x="{cx+R+30}" y="{cy+R+6}" fill-opacity=".6">SCAN<tspan class="blink">_</tspan></text>
 </g>""")
+
+    # ---- left text
+    b.append(f"""<g class="m" font-size="15">
+<rect x="64" y="58" width="10" height="10" fill="{G}" class="pulse"/>
+<text x="84" y="68" fill="{G}" letter-spacing="3">SYS.ONLINE <tspan fill="{MUTED}">// PROFILE.EXE // ANDROID_DEV</tspan></text>
+</g>
+<g class="s" font-size="72" font-weight="800" letter-spacing="-1">
+<text x="60" y="150" fill="{TXT}" filter="url(#glow)">{escape(NAME)}</text>
+<text class="g1" x="60" y="150" fill="{G}">{escape(NAME)}</text>
+<text class="g2" x="60" y="150" fill="#fff" fill-opacity=".6">{escape(NAME)}</text>
+</g>
+<text x="64" y="206" class="m" font-size="30" fill="{G}">&gt;</text>""")
 
     fs, cw = 30, 18.0
     n, T = len(ROLES), 4.5 * len(ROLES)
@@ -204,54 +270,89 @@ def header():
         for c in range(L - 1, -1, -1):
             vals.append(f"{c*cw:.1f}"); kts.append(f"{h_end + (e_end-h_end)*(L-c)/L:.4f}")
         cursor += [(float(k), 96 + float(v)) for k, v in zip(kts, vals) if not (i and float(k) == 0)]
-        b.append(f"""<clipPath id="r{i}"><rect x="94" y="206" height="44" width="0"><animate attributeName="width" calcMode="discrete" dur="{T}s" repeatCount="indefinite" values="{';'.join(vals)}" keyTimes="{';'.join(kts)}"/></rect></clipPath>
-<text x="96" y="236" class="m" font-size="{fs}" fill="{G}" textLength="{L*cw:.1f}" lengthAdjust="spacingAndGlyphs" clip-path="url(#r{i})">{escape(role)}</text>""")
+        b.append(f"""<clipPath id="r{i}"><rect x="94" y="176" height="44" width="0"><animate attributeName="width" calcMode="discrete" dur="{T}s" repeatCount="indefinite" values="{';'.join(vals)}" keyTimes="{';'.join(kts)}"/></rect></clipPath>
+<text x="96" y="206" class="m" font-size="{fs}" fill="{G}" textLength="{L*cw:.1f}" lengthAdjust="spacingAndGlyphs" clip-path="url(#r{i})" filter="url(#glow)">{escape(role)}</text>""")
     cursor.sort(key=lambda p: p[0])
-    b.append(f'<rect class="blink" x="96" y="213" width="3" height="30" fill="{TXT}">'
+    b.append(f'<rect class="blink" x="96" y="183" width="14" height="28" fill="{G}" fill-opacity=".8">'
              f'<animate attributeName="x" calcMode="discrete" dur="{T}s" repeatCount="indefinite" '
              f'values="{";".join(f"{x+3:.1f}" for _, x in cursor)}" keyTimes="{";".join(f"{k:.4f}" for k, _ in cursor)}"/></rect>')
-    b.append(f'<text x="64" y="290" class="s" font-size="22" fill="{MUTED}">{escape(TAGLINE)}</text>')
+    b.append(f'<text x="64" y="256" class="s" font-size="21" fill="{MUTED}">{escape(TAGLINE)}</text>')
 
-    # status chips
+    # chips (chamfered)
     x = 64
-    for label in ["Kotlin", "Java", "Android SDK", "Gradle", "REST APIs"]:
-        w = len(label) * 9.6 + 28
-        b.append(f'<rect x="{x}" y="326" width="{w:.0f}" height="34" rx="17" fill="{G}" fill-opacity=".08" stroke="{G}" stroke-opacity=".45"/>'
-                 f'<text x="{x + w/2:.0f}" y="349" text-anchor="middle" class="m" font-size="16" fill="{G}">{label}</text>')
+    for label in ["KOTLIN", "JAVA", "ANDROID SDK", "GRADLE", "REST APIs"]:
+        w = len(label) * 10 + 30
+        b.append(f'<path d="{chamfer(x, 286, w, 34, 9)}" fill="{G}" fill-opacity=".08" stroke="{G}" stroke-opacity=".6"/>'
+                 f'<text x="{x + w/2:.0f}" y="309" text-anchor="middle" class="m" font-size="15" fill="{G}" letter-spacing="1">{label}</text>')
         x += w + 12
-    b.append(f'<circle cx="70" cy="396" r="5" fill="{G}"><animate attributeName="opacity" values="1;.3;1" dur="1.6s" repeatCount="indefinite"/></circle>'
-             f'<text x="84" y="402" class="m" font-size="16" fill="{MUTED}">open to Android roles &amp; freelance work</text>')
+
+    # data stream + readout
+    b.append(f"""<line x1="64" y1="350" x2="700" y2="350" stroke="{G}" stroke-opacity=".25"/>
+<line class="dash" x1="64" y1="350" x2="700" y2="350" stroke="{G}" stroke-width="2" stroke-dasharray="60 340" filter="url(#glow)"/>
+<g class="m" font-size="14">
+<text x="64" y="382" fill="{MUTED}">STATUS <tspan fill="{G}">&#9656; OPEN_TO_WORK</tspan>   PLATFORM <tspan fill="{G}">&#9656; ANDROID</tspan>   DOMAIN <tspan fill="{G}">&#9656; UTILITIES/GIS</tspan></text>
+<circle cx="70" cy="406" r="4" fill="{G}" class="pulse"/>
+<text x="84" y="411" fill="{MUTED}">uplink stable · github.com/Saurabh-J14</text>
+</g>""")
     write("header.svg", svg(W, H, "\n".join(b), css))
+
+
+# ------------------------------------------------------- SECTION TITLES ----
+SECTIONS = [("projects", "FEATURED_PROJECTS", "01"), ("stack", "TECH_STACK", "02"), ("activity", "CONTRIBUTION_ACTIVITY", "03")]
+
+
+def sections():
+    W, H = 1000, 56
+    css = """@keyframes run{from{transform:translateX(-200px)}to{transform:translateX(1000px)}}.run{animation:run 3.5s linear infinite}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}.blink{animation:blink 1s steps(1) infinite}"""
+    for file, title, idx in SECTIONS:
+        tw = len(title) * 13.2 + 70
+        body = f"""<defs><linearGradient id="beam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{G}" stop-opacity="0"/><stop offset="1" stop-color="{G}"/></linearGradient>
+<clipPath id="ln"><rect x="{tw+20}" y="26" width="{W-tw-100}" height="4"/></clipPath></defs>
+<path d="M2,12 L12,2 H28 M2,12 V44" fill="none" stroke="{G}" stroke-width="2"/>
+<text x="22" y="37" class="m" font-size="22" fill="{G}" letter-spacing="2">&#9698; {title}<tspan class="blink">_</tspan></text>
+<rect x="{tw+20}" y="27.5" width="{W-tw-100}" height="1" fill="{G}" fill-opacity=".3"/>
+<g clip-path="url(#ln)"><rect class="run" x="{tw+20}" y="26" width="200" height="4" fill="url(#beam)"/></g>
+<text x="{W-4}" y="37" text-anchor="end" class="m" font-size="18" fill="{MUTED}">[{idx}]</text>"""
+        write(f"h-{file}.svg", svg(W, H, body, css))
 
 
 # ------------------------------------------------------------ PROJECTS ----
 def cards():
-    css = """@keyframes sh{from{transform:translateX(-160px)}to{transform:translateX(1200px)}}.sh{animation:sh 4s ease-in-out infinite}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}.pulse{animation:pulse 1.6s ease-in-out infinite}"""
-    for file, status, title, lines, lang, lcol, stack, wide in PROJECTS:
+    css = f"""@keyframes sh{{from{{transform:translateX(-160px)}}to{{transform:translateX(1200px)}}}}.sh{{animation:sh 4s ease-in-out infinite}}
+@keyframes pulse{{0%,100%{{opacity:1}}50%{{opacity:.35}}}}.pulse{{animation:pulse 1.6s ease-in-out infinite}}
+@keyframes scan{{from{{transform:translateY(-40px)}}to{{transform:translateY(400px)}}}}.scan{{animation:scan 5s linear infinite}}"""
+    for i, (file, status, title, lines, lang, lcol, stack, wide) in enumerate(PROJECTS):
         W = 1000 if wide else 500
         H = 70 + 30 * len(lines) + 82
         live = status.lower() == "in progress"
         sc = G if not live else "#e3b341"
-        pw = len(status) * 8.2 + 34
-        txt = "".join(f'<text x="28" y="{112 + 30*i}" class="s" font-size="20" fill="{MUTED}">{escape(t)}</text>'
-                      for i, t in enumerate(lines))
+        pw = len(status) * 8.6 + 36
+        txt = "".join(f'<text x="28" y="{112 + 30*k}" class="s" font-size="20" fill="{MUTED}">{escape(t)}</text>'
+                      for k, t in enumerate(lines))
         ly = 112 + 30 * len(lines) - 8
-        body = f"""<defs><linearGradient id="shine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-<clipPath id="c"><rect width="{W}" height="{H}" rx="12"/></clipPath></defs>
-<g clip-path="url(#c)"><rect width="{W}" height="{H}" fill="{BG}"/>
-<rect width="{W}" height="3" fill="{G}"/><rect class="sh" width="160" height="3" fill="url(#shine)"/></g>
-<rect x=".5" y=".5" width="{W-1}" height="{H-1}" rx="12" fill="none" stroke="{BORDER}"/>
-<text x="28" y="66" class="s" font-size="30" font-weight="700" fill="{TXT}">{escape(title)}</text>
-<rect x="{W-28-pw:.0f}" y="40" width="{pw:.0f}" height="28" rx="14" fill="{sc}" fill-opacity=".1" stroke="{sc}" stroke-opacity=".6"/>
-<circle {'class="pulse" ' if live else ''}cx="{W-28-pw+16:.0f}" cy="54" r="4.5" fill="{sc}"/>
-<text x="{W-28-pw+27:.0f}" y="60" class="s" font-size="15" font-weight="600" fill="{sc}">{escape(status)}</text>
+        body = f"""<defs><linearGradient id="shine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{G}" stop-opacity="0"/><stop offset="1" stop-color="{G}" stop-opacity=".08"/></linearGradient>
+<pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="{G}" stroke-opacity=".05"/></pattern>
+<filter id="glow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<clipPath id="c"><path d="{chamfer(0, 0, W, H, 18)}"/></clipPath></defs>
+<g clip-path="url(#c)"><rect width="{W}" height="{H}" fill="#070b0d"/><rect width="{W}" height="{H}" fill="url(#grid)"/>
+<rect class="scan" width="{W}" height="40" fill="url(#sg)"/>
+<rect class="sh" y="0" width="160" height="2" fill="url(#shine)"/></g>
+<path d="{chamfer(.5, .5, W-1, H-1, 18)}" fill="none" stroke="{G}" stroke-opacity=".35"/>
+<path d="M.5,60 V18.5 L18.5,.5 H120" fill="none" stroke="{G}" stroke-width="2.5" filter="url(#glow)"/>
+<path d="M{W-.5},{H-50} V{H-18.5} L{W-18.5},{H-.5} H{W-100}" fill="none" stroke="{G}" stroke-width="2.5" filter="url(#glow)"/>
+<text x="28" y="34" class="m" font-size="13" fill="{G}" fill-opacity=".7" letter-spacing="2">PROJECT_{i+1:02d}</text>
+<text x="28" y="70" class="s" font-size="30" font-weight="700" fill="{TXT}">{escape(title)}</text>
+<path d="{chamfer(W-28-pw, 44, pw, 28, 8)}" fill="{sc}" fill-opacity=".1" stroke="{sc}" stroke-opacity=".7"/>
+<circle class="pulse" cx="{W-28-pw+16:.0f}" cy="58" r="4.5" fill="{sc}"/>
+<text x="{W-28-pw+28:.0f}" y="63" class="m" font-size="14" fill="{sc}" letter-spacing="1">{escape(status.upper())}</text>
 {txt}
-<line x1="28" y1="{ly}" x2="{W-28}" y2="{ly}" stroke="{BORDER}"/>
+<line x1="28" y1="{ly}" x2="{W-28}" y2="{ly}" stroke="{G}" stroke-opacity=".2" stroke-dasharray="4 4"/>
 <circle cx="36" cy="{ly+25}" r="7" fill="{lcol}"/><text x="52" y="{ly+31}" class="s" font-size="17" fill="{TXT}">{escape(lang)}</text>
 <text x="{W-28}" y="{ly+31}" text-anchor="end" class="m" font-size="16" fill="{G}">{escape(stack)}</text>"""
         write(f"card-{file}.svg", svg(W, H, body, css))
 
 
 if __name__ == "__main__":
-    header(); cards()
+    header(); sections(); cards()
