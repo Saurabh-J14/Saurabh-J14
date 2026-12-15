@@ -1,9 +1,6 @@
 <img src="assets/header.svg" width="100%" alt="Saurabh Jaiswal, Android developer, shown as a binary matrix portrait"/>
 
 ```kotlin
-
-```
-
 <img src="assets/h-projects.svg" width="100%" alt="Featured projects"/>
 
 <p>
