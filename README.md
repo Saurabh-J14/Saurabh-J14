@@ -1,6 +1,7 @@
 <img src="assets/header.svg" width="100%" alt="Saurabh Jaiswal, Android developer, shown as a binary matrix portrait"/>
 
-```kotlin
+<img src="assets/about.svg" width="100%" alt="Terminal boot sequence: Android developer, Kotlin and Java, power utility and GIS apps, open to work"/>
+
 <img src="assets/h-projects.svg" width="100%" alt="Featured projects"/>
 
 <p>

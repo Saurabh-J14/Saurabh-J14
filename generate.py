@@ -84,7 +84,7 @@ def face_grid(cols, rows):
     lum = ImageOps.autocontrast(im.convert("L"), cutoff=1)
     edges = ImageOps.autocontrast(lum.filter(ImageFilter.FIND_EDGES).filter(ImageFilter.GaussianBlur(1)), cutoff=2)
 
-    box = (70, 0, 430, 400)  # crop matches the cols*cw : rows*ch aspect
+    box = (65, 0, 445, 388)  # crop matches the cols*cw : rows*ch aspect
     def small(img):
         return img.crop(box).resize((cols, rows), Image.LANCZOS)
     gch, edges, mask = small(gch), small(edges), small(mask)
@@ -107,7 +107,7 @@ def face_grid(cols, rows):
     return grid
 
 
-def face_svg(x0, y0, cols=60, rows=50, cw=6.0, ch=8.0):
+def face_svg(x0, y0, cols=72, rows=60, cw=5.4, ch=6.6):
     """Animated binary portrait.
 
     Every row is drawn twice with different random bits; the two copies swap on a
@@ -139,7 +139,7 @@ def face_svg(x0, y0, cols=60, rows=50, cw=6.0, ch=8.0):
             x = j
         return "".join(out)
 
-    out = [f'<g class="m" font-size="9" fill="{G}">']
+    out = [f'<g class="m" font-size="7.8" font-weight="700" fill="{G}">']
     for y, row in enumerate(grid):
         a = spans(row, False)
         if not a:
@@ -151,7 +151,7 @@ def face_svg(x0, y0, cols=60, rows=50, cw=6.0, ch=8.0):
                  f'<text class="fb" y="{ty:.0f}" style="animation-duration:{fd:.2f}s">{b}</text>')
         if y in glitch_rows:
             inner = f'<g class="gl" style="animation-delay:-{rnd.uniform(0, 7):.1f}s">{inner}</g>'
-        out.append(f'<g class="wv" style="animation-delay:{y*0.07:.2f}s">{inner}</g>')
+        out.append(f'<g class="wv" style="animation-delay:{y*0.058:.2f}s">{inner}</g>')
     out.append("</g>")
     return "\n".join(out)
 
@@ -178,9 +178,9 @@ def chamfer(x, y, w, h, c=14):
 
 # -------------------------------------------------------------- HEADER ----
 def header():
-    W, H = 1200, 440
-    cx, cy, R = 975, 220, 168                    # face hologram
-    fx, fy = cx - 180, cy - 175                  # face grid origin (360 x 400)
+    W, H = 1200, 500
+    cx, cy, R = 960, 250, 196                    # face hologram
+    fx, fy = cx - 194, cy - 190                  # face grid origin (389 x 396)
     css = f"""
 @keyframes blink{{0%,49%{{opacity:1}}50%,100%{{opacity:0}}}}.blink{{animation:blink 1s steps(1) infinite}}
 @keyframes fall{{from{{transform:translateY(0)}}to{{transform:translateY({H+240}px)}}}}.drop{{animation:fall 8s linear infinite}}
@@ -238,23 +238,23 @@ def header():
 <g class="r3"><circle cx="{cx+R+44}" cy="{cy}" r="4" fill="#fff" filter="url(#glow)"/></g>
 <circle cx="{cx}" cy="{cy}" r="{R+48}" fill="none" stroke="{G}" stroke-opacity=".3" stroke-dasharray="2 8"/>
 <g class="m" font-size="12" fill="{G}">
-<text x="{cx-R-58}" y="{cy-R+8}" text-anchor="end">ID::SAURABH-J14</text>
-<text x="{cx-R-58}" y="{cy-R+24}" text-anchor="end" fill-opacity=".6">BINARY.FACE // v3</text>
-<path d="M{cx-R-54},{cy-R+4} H{cx-R-30} L{cx-R+4},{cy-R+38}" fill="none" stroke="{G}" stroke-opacity=".6"/>
+<text x="{cx-R-62}" y="{cy-R-18}" text-anchor="end">ID::SAURABH-J14</text>
+<text x="{cx-R-62}" y="{cy-R-2}" text-anchor="end" fill-opacity=".6">BINARY.FACE // v3</text>
+<path d="M{cx-R-58},{cy-R-22} H{cx-R-40} L{cx-R+30},{cy-R+44}" fill="none" stroke="{G}" stroke-opacity=".6"/>
 <text x="{cx+R+30}" y="{cy+R+6}" fill-opacity=".6">SCAN<tspan class="blink">_</tspan></text>
 </g>""")
 
     # ---- left text
     b.append(f"""<g class="m" font-size="15">
-<rect x="64" y="58" width="10" height="10" fill="{G}" class="pulse"/>
-<text x="84" y="68" fill="{G}" letter-spacing="3">SYS.ONLINE <tspan fill="{MUTED}">// PROFILE.EXE // ANDROID_DEV</tspan></text>
+<rect x="64" y="88" width="10" height="10" fill="{G}" class="pulse"/>
+<text x="84" y="98" fill="{G}" letter-spacing="3">SYS.ONLINE <tspan fill="{MUTED}">// PROFILE.EXE // ANDROID_DEV</tspan></text>
 </g>
 <g class="s" font-size="72" font-weight="800" letter-spacing="-1">
-<text x="60" y="150" fill="{TXT}" filter="url(#glow)">{escape(NAME)}</text>
-<text class="g1" x="60" y="150" fill="{G}">{escape(NAME)}</text>
-<text class="g2" x="60" y="150" fill="#fff" fill-opacity=".6">{escape(NAME)}</text>
+<text x="60" y="180" fill="{TXT}" filter="url(#glow)">{escape(NAME)}</text>
+<text class="g1" x="60" y="180" fill="{G}">{escape(NAME)}</text>
+<text class="g2" x="60" y="180" fill="#fff" fill-opacity=".6">{escape(NAME)}</text>
 </g>
-<text x="64" y="206" class="m" font-size="30" fill="{G}">&gt;</text>""")
+<text x="64" y="236" class="m" font-size="30" fill="{G}">&gt;</text>""")
 
     fs, cw = 30, 18.0
     n, T = len(ROLES), 4.5 * len(ROLES)
@@ -270,29 +270,29 @@ def header():
         for c in range(L - 1, -1, -1):
             vals.append(f"{c*cw:.1f}"); kts.append(f"{h_end + (e_end-h_end)*(L-c)/L:.4f}")
         cursor += [(float(k), 96 + float(v)) for k, v in zip(kts, vals) if not (i and float(k) == 0)]
-        b.append(f"""<clipPath id="r{i}"><rect x="94" y="176" height="44" width="0"><animate attributeName="width" calcMode="discrete" dur="{T}s" repeatCount="indefinite" values="{';'.join(vals)}" keyTimes="{';'.join(kts)}"/></rect></clipPath>
-<text x="96" y="206" class="m" font-size="{fs}" fill="{G}" textLength="{L*cw:.1f}" lengthAdjust="spacingAndGlyphs" clip-path="url(#r{i})" filter="url(#glow)">{escape(role)}</text>""")
+        b.append(f"""<clipPath id="r{i}"><rect x="94" y="206" height="44" width="0"><animate attributeName="width" calcMode="discrete" dur="{T}s" repeatCount="indefinite" values="{';'.join(vals)}" keyTimes="{';'.join(kts)}"/></rect></clipPath>
+<text x="96" y="236" class="m" font-size="{fs}" fill="{G}" textLength="{L*cw:.1f}" lengthAdjust="spacingAndGlyphs" clip-path="url(#r{i})" filter="url(#glow)">{escape(role)}</text>""")
     cursor.sort(key=lambda p: p[0])
-    b.append(f'<rect class="blink" x="96" y="183" width="14" height="28" fill="{G}" fill-opacity=".8">'
+    b.append(f'<rect class="blink" x="96" y="213" width="14" height="28" fill="{G}" fill-opacity=".8">'
              f'<animate attributeName="x" calcMode="discrete" dur="{T}s" repeatCount="indefinite" '
              f'values="{";".join(f"{x+3:.1f}" for _, x in cursor)}" keyTimes="{";".join(f"{k:.4f}" for k, _ in cursor)}"/></rect>')
-    b.append(f'<text x="64" y="256" class="s" font-size="21" fill="{MUTED}">{escape(TAGLINE)}</text>')
+    b.append(f'<text x="64" y="286" class="s" font-size="21" fill="{MUTED}">{escape(TAGLINE)}</text>')
 
     # chips (chamfered)
     x = 64
     for label in ["KOTLIN", "JAVA", "ANDROID SDK", "GRADLE", "REST APIs"]:
         w = len(label) * 10 + 30
-        b.append(f'<path d="{chamfer(x, 286, w, 34, 9)}" fill="{G}" fill-opacity=".08" stroke="{G}" stroke-opacity=".6"/>'
-                 f'<text x="{x + w/2:.0f}" y="309" text-anchor="middle" class="m" font-size="15" fill="{G}" letter-spacing="1">{label}</text>')
+        b.append(f'<path d="{chamfer(x, 316, w, 34, 9)}" fill="{G}" fill-opacity=".08" stroke="{G}" stroke-opacity=".6"/>'
+                 f'<text x="{x + w/2:.0f}" y="339" text-anchor="middle" class="m" font-size="15" fill="{G}" letter-spacing="1">{label}</text>')
         x += w + 12
 
     # data stream + readout
-    b.append(f"""<line x1="64" y1="350" x2="700" y2="350" stroke="{G}" stroke-opacity=".25"/>
-<line class="dash" x1="64" y1="350" x2="700" y2="350" stroke="{G}" stroke-width="2" stroke-dasharray="60 340" filter="url(#glow)"/>
+    b.append(f"""<line x1="64" y1="380" x2="700" y2="380" stroke="{G}" stroke-opacity=".25"/>
+<line class="dash" x1="64" y1="380" x2="700" y2="380" stroke="{G}" stroke-width="2" stroke-dasharray="60 340" filter="url(#glow)"/>
 <g class="m" font-size="14">
-<text x="64" y="382" fill="{MUTED}">STATUS <tspan fill="{G}">&#9656; OPEN_TO_WORK</tspan>   PLATFORM <tspan fill="{G}">&#9656; ANDROID</tspan>   DOMAIN <tspan fill="{G}">&#9656; UTILITIES/GIS</tspan></text>
-<circle cx="70" cy="406" r="4" fill="{G}" class="pulse"/>
-<text x="84" y="411" fill="{MUTED}">uplink stable · github.com/Saurabh-J14</text>
+<text x="64" y="412" fill="{MUTED}">STATUS <tspan fill="{G}">&#9656; OPEN_TO_WORK</tspan>   PLATFORM <tspan fill="{G}">&#9656; ANDROID</tspan>   DOMAIN <tspan fill="{G}">&#9656; UTILITIES/GIS</tspan></text>
+<circle cx="70" cy="436" r="4" fill="{G}" class="pulse"/>
+<text x="84" y="441" fill="{MUTED}">uplink stable · github.com/Saurabh-J14</text>
 </g>""")
     write("header.svg", svg(W, H, "\n".join(b), css))
 
@@ -354,5 +354,79 @@ def cards():
         write(f"card-{file}.svg", svg(W, H, body, css))
 
 
+# ----------------------------------------------------- TERMINAL "ABOUT" ----
+BOOT = [
+    ("cmd", "./boot --profile saurabh_jaiswal"),
+    ("ok", "role", "Android Developer"),
+    ("ok", "languages", "Kotlin · Java"),
+    ("ok", "platform", "Android SDK · Gradle · REST APIs · Maps / GIS"),
+    ("ok", "domain", "Power utilities: network survey, field data, load flow"),
+    ("ok", "shipped", "KSEB UtilityNet · PhiTech · Network & Contingency apps"),
+    ("ok", "side_quest", "VeilStrike, a stealth shooter (Unity · C#)"),
+    ("live", "status", "OPEN_TO_WORK  ▸  Android roles & freelance"),
+]
+
+
+def about():
+    W, P = 1000, 14.0                     # width, loop period (s)
+    top, lh = 74, 32
+    H = top + lh * (len(BOOT) + 1) + 26
+    css = f"""@keyframes blink{{0%,49%{{opacity:1}}50%,100%{{opacity:0}}}}.blink{{animation:blink 1s steps(1) infinite}}
+@keyframes scan{{from{{transform:translateY(-60px)}}to{{transform:translateY({H+60}px)}}}}.scan{{animation:scan 4s linear infinite}}
+@keyframes pulse{{0%,100%{{opacity:1}}50%{{opacity:.3}}}}.pulse{{animation:pulse 1.2s ease-in-out infinite}}"""
+    b = [f"""<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{G}" stop-opacity="0"/><stop offset="1" stop-color="{G}" stop-opacity=".09"/></linearGradient>
+<pattern id="lines" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="1" fill="#000" opacity=".4"/></pattern>
+<filter id="glow" x="-10%" y="-50%" width="120%" height="200%"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<clipPath id="c"><path d="{chamfer(0, 0, W, H, 18)}"/></clipPath></defs>
+<g clip-path="url(#c)"><rect width="{W}" height="{H}" fill="#040806"/>
+<rect width="{W}" height="40" fill="{G}" fill-opacity=".07"/>
+<rect class="scan" width="{W}" height="60" fill="url(#sg)"/><rect width="{W}" height="{H}" fill="url(#lines)"/></g>
+<path d="{chamfer(.5, .5, W-1, H-1, 18)}" fill="none" stroke="{G}" stroke-opacity=".4"/>
+<path d="M.5,60 V18.5 L18.5,.5 H140" fill="none" stroke="{G}" stroke-width="2.5" filter="url(#glow)"/>
+<path d="M{W-.5},{H-50} V{H-18.5} L{W-18.5},{H-.5} H{W-120}" fill="none" stroke="{G}" stroke-width="2.5" filter="url(#glow)"/>
+<line x1="0" y1="40" x2="{W}" y2="40" stroke="{G}" stroke-opacity=".25"/>
+<g fill="none" stroke="{G}" stroke-width="1.5"><circle cx="34" cy="20" r="5"/><circle cx="52" cy="20" r="5" stroke-opacity=".6"/><circle cx="70" cy="20" r="5" stroke-opacity=".3"/></g>
+<text x="{W/2}" y="25" text-anchor="middle" class="m" font-size="14" fill="{MUTED}">saurabh@android: ~/profile — bash</text>
+<circle class="pulse" cx="{W-90}" cy="20" r="4" fill="{G}"/><text x="{W-28}" y="25" text-anchor="end" class="m" font-size="12" fill="{G}">LIVE</text>"""]
+
+    cw = 10.2                             # mono advance at font-size 17
+    t, steps = 0.4, []
+    for i, line in enumerate(BOOT):
+        y = top + i * lh
+        tag = line[0]
+        if tag == "cmd":
+            txt = f'<tspan fill="{G}">$ </tspan><tspan fill="{TXT}">{escape(line[1])}</tspan>'
+            n = len(line[1]) + 2
+            dur = n * 0.045
+        else:
+            tag, key, val = line
+            badge = "LIVE" if tag == "live" else " OK "
+            dots = "." * (14 - len(key))
+            txt = (f'<tspan fill="{MUTED}">[</tspan><tspan fill="{G}" font-weight="700">{badge}</tspan><tspan fill="{MUTED}">] </tspan>'
+                   f'<tspan fill="{G}">{key}</tspan><tspan fill="{MUTED}" fill-opacity=".5"> {dots} </tspan>'
+                   f'<tspan fill="{TXT if tag != "live" else G}">{escape(val)}</tspan>')
+            n = 7 + len(key) + len(dots) + 2 + len(val)
+            dur = 0.35
+        k0, k1 = t / P, (t + dur) / P
+        w = n * cw + 20
+        b.append(f'<clipPath id="l{i}"><rect x="28" y="{y-22}" height="30" width="0">'
+                 f'<animate attributeName="width" dur="{P}s" repeatCount="indefinite" '
+                 f'values="0;0;{w:.0f};{w:.0f};0" keyTimes="0;{k0:.4f};{k1:.4f};.94;1"/></rect></clipPath>'
+                 f'<text x="32" y="{y}" class="m" font-size="17" clip-path="url(#l{i})"{" filter=\"url(#glow)\"" if tag == "live" else ""}>{txt}</text>')
+        steps.append((k1, 32 + n * cw, y))
+        t += dur + 0.55
+    # prompt + cursor that follows the typing
+    y = top + len(BOOT) * lh
+    kp = (t) / P
+    b.append(f'<text x="32" y="{y}" class="m" font-size="17" fill="{G}" opacity="0">$<animate attributeName="opacity" dur="{P}s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;{kp:.4f};{kp+.001:.4f};.94;1" calcMode="discrete"/></text>')
+    xs = [f"{32:.0f}"] + [f"{x+6:.0f}" for _, x, _ in steps] + ["52"]
+    ys = [f"{top-17}"] + [f"{yy-17}" for _, _, yy in steps] + [f"{y-17}"]
+    kts = ["0"] + [f"{k:.4f}" for k, _, _ in steps] + [f"{kp:.4f}"]
+    b.append(f'<rect class="blink" width="10" height="20" fill="{G}">'
+             f'<animate attributeName="x" calcMode="discrete" dur="{P}s" repeatCount="indefinite" values="{";".join(xs)}" keyTimes="{";".join(kts)}"/>'
+             f'<animate attributeName="y" calcMode="discrete" dur="{P}s" repeatCount="indefinite" values="{";".join(ys)}" keyTimes="{";".join(kts)}"/></rect>')
+    write("about.svg", svg(W, H, "\n".join(b), css))
+
+
 if __name__ == "__main__":
-    header(); sections(); cards()
+    header(); about(); sections(); cards()
